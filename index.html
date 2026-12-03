@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Личный список задач с планированием на неделю и сохранением в браузере.">
-    <meta name="theme-color" content="#e1e6f4">
+    <meta name="theme-color" content="#f7f8f5">
     <title>Дела · Личный планировщик</title>
     <link rel="icon" href="./assets/icon.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
@@ -12,49 +12,48 @@
   </head>
   <body>
     <main class="workspace">
-      <header class="topbar">
-        <div class="brand"><span class="mark" aria-hidden="true"></span>Дела</div>
-        <p class="storage-note" id="storage-note"><span aria-hidden="true"></span>Задачи хранятся в этом браузере</p>
+      <header class="page-header">
+        <h1 id="view-heading">Задачи</h1>
+        <aside class="progress" aria-labelledby="progress-heading">
+          <div class="progress__caption">
+            <h2 id="progress-heading">Выполнено</h2>
+            <p class="progress__count">
+              <span class="visually-hidden" id="task-summary">0 из 0 задач</span>
+              <strong id="task-done" aria-hidden="true">0</strong><span aria-hidden="true"> / <span id="task-total">0</span></span>
+            </p>
+          </div>
+          <div class="progress__track" id="task-progress" aria-hidden="true"></div>
+        </aside>
       </header>
+
+      <section class="calendar" aria-label="План на неделю">
+        <div class="calendar__header">
+          <h2 id="week-range">Неделя</h2>
+          <div class="calendar__controls">
+            <button type="button" id="clear-day" class="calendar__reset" aria-pressed="true">Все дни</button>
+            <button type="button" id="prev-week" class="week-button" aria-label="Предыдущая неделя"><span aria-hidden="true"></span></button>
+            <button type="button" id="next-week" class="week-button week-button--next" aria-label="Следующая неделя"><span aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div id="week-days" class="calendar__days" role="group" aria-label="Дни недели">
+          <span id="day-selector" class="calendar__selector" aria-hidden="true"></span>
+        </div>
+      </section>
 
       <div class="workspace__body">
         <nav class="status-nav" id="status-nav" aria-label="Состояние задач">
           <button type="button" class="status-nav__button" data-status="all" aria-pressed="true">
-            <span class="status-icon status-icon--all" aria-hidden="true"></span>
             <span>Все</span><span class="status-nav__count" aria-hidden="true">0</span>
           </button>
           <button type="button" class="status-nav__button" data-status="open" aria-pressed="false">
-            <span class="status-icon status-icon--open" aria-hidden="true"></span>
             <span>В работе</span><span class="status-nav__count" aria-hidden="true">0</span>
           </button>
           <button type="button" class="status-nav__button" data-status="done" aria-pressed="false">
-            <span class="status-icon status-icon--done" aria-hidden="true"></span>
             <span>Готово</span><span class="status-nav__count" aria-hidden="true">0</span>
           </button>
         </nav>
 
-        <section class="task-panel" aria-labelledby="view-heading">
-          <div class="task-panel__header">
-            <h1 id="view-heading">Все задачи</h1>
-            <div class="search">
-              <label class="visually-hidden" for="task-search">Поиск задач</label>
-              <span class="search__icon" aria-hidden="true"></span>
-              <input id="task-search" type="search" placeholder="Поиск" autocomplete="off">
-            </div>
-          </div>
-
-          <section class="calendar" aria-label="План на неделю">
-            <div class="calendar__header">
-              <h2 id="week-range">Неделя</h2>
-              <div class="calendar__controls">
-                <button type="button" id="clear-day" class="calendar__reset" aria-pressed="true">Все дни</button>
-                <button type="button" id="prev-week" class="week-button" aria-label="Предыдущая неделя"><span aria-hidden="true"></span></button>
-                <button type="button" id="next-week" class="week-button week-button--next" aria-label="Следующая неделя"><span aria-hidden="true"></span></button>
-              </div>
-            </div>
-            <div id="week-days" class="calendar__days" role="group" aria-label="Дни недели"></div>
-          </section>
-
+        <section class="task-panel" aria-label="Список задач">
           <form id="task-form" class="composer">
             <div class="composer__row">
               <label class="visually-hidden" for="task-title">Новая задача</label>
@@ -64,7 +63,7 @@
               </button>
             </div>
             <details id="composer-plan" class="composer__plan">
-              <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Дата, время и оценка</span><span class="summary-chevron" aria-hidden="true"></span></summary>
+              <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Запланировать</span><span class="summary-chevron" aria-hidden="true"></span></summary>
               <div class="plan-fields">
                 <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
                 <label>Время<input name="time" type="time" disabled></label>
@@ -77,38 +76,34 @@
 
           <div class="list-heading">
             <p id="visible-count">0 задач</p>
-            <label class="sort">
-              <span class="visually-hidden">Сортировка задач</span>
-              <select id="task-sort">
-                <option value="newest">Сначала новые</option>
-                <option value="schedule" selected>По дате и времени</option>
-                <option value="duration">По длительности</option>
-              </select>
-            </label>
+            <div class="list-heading__tools">
+              <label class="sort">
+                <span class="visually-hidden">Сортировка задач</span>
+                <select id="task-sort">
+                  <option value="newest">Сначала новые</option>
+                  <option value="schedule" selected>По дате и времени</option>
+                  <option value="duration">По длительности</option>
+                </select>
+              </label>
+              <button type="button" id="search-toggle" class="search-toggle" aria-label="Поиск задач" aria-expanded="false" aria-controls="search-field">
+                <span class="search__icon" aria-hidden="true"></span>
+              </button>
+            </div>
           </div>
+
+          <div class="search" id="search-field" hidden>
+            <label class="visually-hidden" for="task-search">Поиск задач</label>
+            <input id="task-search" type="search" placeholder="Найти по названию" autocomplete="off">
+          </div>
+
           <ul id="task-list" class="task-list" role="list" aria-label="Задачи" hidden></ul>
           <div id="task-empty" class="empty">
-            <div class="empty__illustration" aria-hidden="true">
-              <span class="empty__sheet empty__sheet--back"></span>
-              <span class="empty__sheet empty__sheet--front"><span class="empty__check"></span><span class="empty__lines"></span></span>
-            </div>
             <p class="empty__title" id="empty-title">Пока нет задач</p>
             <p class="empty__text" id="empty-text">Добавь свою или открой пример.</p>
             <button type="button" id="show-example" class="empty__action">Открыть пример</button>
           </div>
           <noscript>Включи JavaScript, чтобы добавлять и сохранять задачи.</noscript>
         </section>
-
-        <aside class="progress" aria-labelledby="progress-heading">
-          <h2 id="progress-heading">Выполнено</h2>
-          <div class="progress__dial" id="task-progress">
-            <p class="progress__count">
-              <span class="visually-hidden" id="task-summary">0 из 0 задач</span>
-              <span id="task-done" aria-hidden="true">0</span>
-              <span class="progress__total" aria-hidden="true">/ <span id="task-total">0</span></span>
-            </p>
-          </div>
-        </aside>
       </div>
 
       <p id="storage-announcement" role="status" class="visually-hidden"></p>
@@ -138,6 +133,20 @@
           <button type="submit" class="primary-button">Сохранить</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="celebration" class="celebration" aria-labelledby="celebration-heading">
+      <div class="celebration__content">
+        <div class="celebration__art" aria-hidden="true">
+          <div id="celebration-particles" class="celebration__particles"></div>
+          <span class="celebration__ring"></span>
+          <span class="celebration__ring celebration__ring--outer"></span>
+          <span class="celebration__badge"><span class="celebration__check"></span></span>
+        </div>
+        <p id="celebration-count" class="celebration__count"></p>
+        <h2 id="celebration-heading">Все задачи выполнены</h2>
+        <button type="button" id="celebration-close" class="celebration__close" autofocus>К списку</button>
+      </div>
     </dialog>
 
     <template id="task-template">

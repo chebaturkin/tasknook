@@ -24,23 +24,28 @@ const exampleButton = document.querySelector('#show-example');
 const announcement = document.querySelector('#task-announcement');
 const storageAnnouncement = document.querySelector('#storage-announcement');
 const storageMessage = document.querySelector('#storage-message');
-const storageNote = document.querySelector('#storage-note');
 const statusNav = document.querySelector('#status-nav');
 const heading = document.querySelector('#view-heading');
 const search = document.querySelector('#task-search');
+const searchToggle = document.querySelector('#search-toggle');
+const searchField = document.querySelector('#search-field');
 const sort = document.querySelector('#task-sort');
 const visibleCount = document.querySelector('#visible-count');
 const weekRange = document.querySelector('#week-range');
 const calendarDays = document.querySelector('#week-days');
+const daySelector = document.querySelector('#day-selector');
 const clearDay = document.querySelector('#clear-day');
 const editDialog = document.querySelector('#edit-dialog');
 const editForm = document.querySelector('#edit-form');
 const undoToast = document.querySelector('#undo-toast');
 const undoButton = document.querySelector('#undo-delete');
+const celebration = document.querySelector('#celebration');
+const celebrationCount = document.querySelector('#celebration-count');
+const celebrationParticles = document.querySelector('#celebration-particles');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const plural = new Intl.PluralRules('ru');
 
-const headings = { all: 'Все задачи', open: 'В работе', done: 'Выполнено' };
+const headings = { all: 'Задачи', open: 'В работе', done: 'Выполнено' };
 const taskWords = { one: 'задача', few: 'задачи', many: 'задач', other: 'задачи' };
 const pendingWrites = [];
 let tasks = [];
@@ -104,6 +109,13 @@ statusNav.addEventListener('click', (event) => {
 });
 
 search.addEventListener('input', () => renderResults());
+searchToggle.addEventListener('click', () => setSearchOpen(searchField.hidden));
+search.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    setSearchOpen(false);
+  }
+});
 sort.addEventListener('change', () => renderResults({ animate: true }));
 
 calendarDays.addEventListener('click', (event) => {
@@ -132,12 +144,15 @@ list.addEventListener('change', (event) => {
   if (!row) return;
 
   row.querySelector('.task__toggle').checked = checked;
-  updateTasks(setTaskDone(tasks, id, checked), (storage) => saveTaskDone(storage, id, checked));
+  const newlyCompleted = checked && tasks.some((task) => !task.done);
+  const next = setTaskDone(tasks, id, checked);
+  updateTasks(next, (storage) => saveTaskDone(storage, id, checked));
   if (status !== 'all') {
     focusNeighbor(row, '.task__toggle');
     removeRow(row);
   }
   updateOverview();
+  if (newlyCompleted && next.every((task) => task.done)) showCelebration(next.length);
 });
 
 list.addEventListener('click', (event) => {
@@ -184,6 +199,9 @@ undoButton.addEventListener('click', () => {
 });
 
 document.querySelector('#undo-close').addEventListener('click', hideUndo);
+
+document.querySelector('#celebration-close').addEventListener('click', () => celebration.close());
+celebration.addEventListener('close', () => celebrationParticles.replaceChildren());
 
 editForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -258,6 +276,21 @@ function renderView(options) {
   updateOverview();
 }
 
+function setSearchOpen(open) {
+  searchField.hidden = !open;
+  searchToggle.setAttribute('aria-expanded', String(open));
+  if (open) {
+    search.focus();
+    return;
+  }
+
+  if (search.value) {
+    search.value = '';
+    renderResults({ animate: true });
+  }
+  searchToggle.focus();
+}
+
 function currentResults() {
   return selectTasks(tasks, { status, date: selectedDate, query: search.value, sort: sort.value });
 }
@@ -319,14 +352,16 @@ function renderCalendar() {
   weekRange.textContent = formatWeek(week);
   clearDay.setAttribute('aria-pressed', String(!selectedDate));
 
-  if (!calendarDays.childElementCount) {
-    calendarDays.replaceChildren(...Array.from({ length: 7 }, () => dayTemplate.content.firstElementChild.cloneNode(true)));
+  if (!calendarDays.querySelector('.calendar-day')) {
+    calendarDays.append(...Array.from({ length: 7 }, () => dayTemplate.content.firstElementChild.cloneNode(true)));
   }
 
-  Array.from(calendarDays.children).forEach((button, index) => {
+  let selectedIndex = -1;
+  calendarDays.querySelectorAll('.calendar-day').forEach((button, index) => {
     const date = plusDays(week, index);
     const key = dateKey(date);
     const count = planned.get(key) ?? 0;
+    if (key === selectedDate) selectedIndex = index;
 
     button.dataset.date = key;
     button.classList.toggle('has-tasks', count > 0);
@@ -337,6 +372,9 @@ function renderCalendar() {
     button.querySelector('.calendar-day__weekday').textContent = formatWeekday(date);
     button.querySelector('.calendar-day__number').textContent = date.getDate();
   });
+
+  if (selectedIndex >= 0) daySelector.style.setProperty('--day-index', selectedIndex);
+  daySelector.classList.toggle('is-visible', selectedIndex >= 0);
 }
 
 function updateOverview() {
@@ -353,6 +391,7 @@ function updateOverview() {
   summary.textContent = done + ' из ' + scoped.length + ' задач';
   const percent = scoped.length ? (done / scoped.length) * 100 : 0;
   progress.style.setProperty('--progress', percent + '%');
+  progress.style.setProperty('--segment', (100 / Math.min(scoped.length || 5, 8)) + '%');
   visibleCount.textContent = taskCount(currentResults().length);
   renderCalendar();
 }
@@ -414,7 +453,7 @@ function updatePlanFields(editor) {
     if (time) pieces.push(time);
   }
   if (estimate) pieces.push('≈ ' + estimate + ' мин');
-  plannerLabel.textContent = pieces.length ? pieces.join(' · ') : 'Дата, время и оценка';
+  plannerLabel.textContent = pieces.length ? pieces.join(' · ') : 'Запланировать';
 }
 
 function hideUndo() {
@@ -487,7 +526,6 @@ function updateTasks(next, write) {
     }
     storageMessage.hidden = true;
     storageAnnouncement.textContent = '';
-    storageNote.hidden = false;
   } catch {
     showStorageError();
   }
@@ -496,7 +534,25 @@ function updateTasks(next, write) {
 function showStorageError() {
   storageAnnouncement.textContent = storageMessage.textContent;
   storageMessage.hidden = false;
-  storageNote.hidden = true;
+}
+
+function showCelebration(count) {
+  celebrationCount.textContent = count + ' из ' + count;
+  if (!reducedMotion.matches) {
+    const spread = Math.min(window.innerWidth, window.innerHeight);
+    const pieces = Array.from({ length: 26 }, (_, index) => {
+      const piece = document.createElement('span');
+      const angle = index * Math.PI * 2 / 26 + (index % 2 ? 0.06 : -0.07);
+      const distance = spread * (0.25 + (index % 5) * 0.065);
+      piece.style.setProperty('--x', Math.round(Math.cos(angle) * distance) + 'px');
+      piece.style.setProperty('--y', Math.round(Math.sin(angle) * distance) + 'px');
+      piece.style.setProperty('--angle', (index * 47 % 360) + 'deg');
+      piece.style.setProperty('--delay', (index % 6) * 27 + 'ms');
+      return piece;
+    });
+    celebrationParticles.replaceChildren(...pieces);
+  }
+  celebration.showModal();
 }
 
 function loadExample() {
