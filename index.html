@@ -2,14 +2,15 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Личный список задач с планированием на неделю и сохранением в браузере.">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Твой Задачник помогает записывать дела и планировать неделю.">
     <meta name="theme-color" content="#f8f7f3">
-    <title>Задачник</title>
+    <title>Твой Задачник</title>
     <script>
       try {
-        if (!localStorage.getItem('chebaturkin.todo-list.guide.v1') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          document.documentElement.classList.add('intro-queued');
+        if (!localStorage.getItem('chebaturkin.todo-list.guide.v2')) {
+          document.documentElement.classList.add('intro-pending');
+          setTimeout(() => document.documentElement.classList.remove('intro-pending'), 1350);
         }
       } catch {}
     </script>
@@ -17,15 +18,18 @@
     <link rel="stylesheet" href="./styles.css">
     <link rel="stylesheet" href="./illustrations.css">
     <link rel="stylesheet" href="./interaction.css">
+    <link rel="stylesheet" href="./telegram.css">
     <script type="module" src="./app.mjs"></script>
   </head>
   <body>
     <main class="workspace">
       <header class="page-header">
-        <h1 class="visually-hidden">Задачник</h1>
         <div class="mascot-stage" id="mascot-stage">
           <span class="page-header__mascot" data-mascot aria-hidden="true"></span>
-          <p id="mascot-line" class="mascot-line" role="status"></p>
+          <div class="mascot-stage__copy">
+            <h1>Твой Задачник</h1>
+            <p id="mascot-line" class="mascot-line" role="status"></p>
+          </div>
         </div>
         <aside class="progress" aria-labelledby="progress-heading">
           <div class="progress__caption">
@@ -38,6 +42,31 @@
           <div class="progress__track" id="task-progress" aria-hidden="true"></div>
         </aside>
       </header>
+
+      <form id="task-form" class="composer">
+        <div class="composer__row">
+          <label class="visually-hidden" for="task-title">Новая задача</label>
+          <div class="composer__field">
+            <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" required>
+            <span id="task-suggestion" class="composer__suggestion" aria-hidden="true">Полить цветы</span>
+          </div>
+          <button type="submit" class="primary-button">
+            <span class="plus-icon" aria-hidden="true"></span>Добавить
+          </button>
+        </div>
+        <details id="composer-plan" class="composer__plan">
+          <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Запланировать</span><span class="summary-chevron" aria-hidden="true"></span></summary>
+          <div class="plan-fields">
+            <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
+            <label>Время<input name="time" type="time" disabled></label>
+            <label>Длительность, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+          </div>
+          <fieldset class="icon-field">
+            <legend>Иконка задачи</legend>
+            <div class="icon-options"></div>
+          </fieldset>
+        </details>
+      </form>
 
       <section class="calendar" aria-label="План на неделю">
         <div class="calendar__header">
@@ -56,62 +85,44 @@
       </section>
 
       <div class="workspace__body">
-        <nav class="status-nav" id="status-nav" aria-label="Состояние задач">
-          <button type="button" class="status-nav__button" data-status="all" aria-pressed="true">
-            <span>Все</span><span class="status-nav__count" aria-hidden="true">0</span>
-          </button>
-          <button type="button" class="status-nav__button" data-status="open" aria-pressed="false">
-            <span>В работе</span><span class="status-nav__count" aria-hidden="true">0</span>
-          </button>
-          <button type="button" class="status-nav__button" data-status="done" aria-pressed="false">
-            <span>Готово</span><span class="status-nav__count" aria-hidden="true">0</span>
-          </button>
-        </nav>
-
-        <section class="task-panel" aria-label="Список задач">
-          <form id="task-form" class="composer">
-            <div class="composer__row">
-              <label class="visually-hidden" for="task-title">Новая задача</label>
-              <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" required>
-              <button type="submit" class="primary-button">
-                <span class="plus-icon" aria-hidden="true"></span>Добавить
+        <section class="task-panel" aria-labelledby="list-heading">
+          <div class="list-header">
+            <h2 id="list-heading">Задачи</h2>
+            <button type="button" id="list-options-toggle" class="list-options-toggle" aria-label="Поиск и фильтры" aria-expanded="false" aria-controls="list-options">
+              <span class="filter-icon" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div id="list-options" class="list-options" hidden>
+            <label class="list-options__search" for="task-search">
+              <span class="search__icon" aria-hidden="true"></span>
+              <span class="visually-hidden">Поиск задач</span>
+              <input id="task-search" type="search" placeholder="Найти по названию" autocomplete="off">
+            </label>
+            <label class="sort">
+              <span class="visually-hidden">Сортировка задач</span>
+              <span id="sort-description" class="visually-hidden">Порядок задач внутри каждого дня</span>
+              <select id="task-sort" aria-describedby="sort-description">
+                <option value="newest">Сначала новые</option>
+                <option value="schedule" selected>По времени</option>
+                <option value="duration">По длительности</option>
+              </select>
+            </label>
+            <nav class="status-nav" id="status-nav" aria-label="Состояние задач">
+              <button type="button" class="status-nav__button" data-status="all" aria-pressed="true">
+                <span>Все</span><span class="status-nav__count" aria-hidden="true">0</span>
               </button>
-            </div>
-            <details id="composer-plan" class="composer__plan">
-              <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Детали задачи</span><span class="summary-chevron" aria-hidden="true"></span></summary>
-              <div class="plan-fields">
-                <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
-                <label>Время<input name="time" type="time" disabled></label>
-                <label>Оценка, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
-              </div>
-              <fieldset class="icon-field">
-                <legend>Иконка задачи</legend>
-                <div class="icon-options"></div>
-              </fieldset>
-            </details>
-            <div class="composer__tools">
-              <label class="sort">
-                <span class="visually-hidden">Сортировка задач</span>
-                <span id="sort-description" class="visually-hidden">Порядок задач внутри каждого дня</span>
-                <select id="task-sort" aria-describedby="sort-description">
-                  <option value="newest">Сначала новые</option>
-                  <option value="schedule" selected>По времени</option>
-                  <option value="duration">По длительности</option>
-                </select>
-              </label>
-              <button type="button" id="search-toggle" class="search-toggle" aria-label="Поиск задач" aria-expanded="false" aria-controls="search-field">
-                <span class="search__icon" aria-hidden="true"></span>
+              <button type="button" class="status-nav__button" data-status="open" aria-pressed="false">
+                <span>В работе</span><span class="status-nav__count" aria-hidden="true">0</span>
               </button>
-            </div>
-          </form>
+              <button type="button" class="status-nav__button" data-status="done" aria-pressed="false">
+                <span>Готово</span><span class="status-nav__count" aria-hidden="true">0</span>
+              </button>
+            </nav>
+          </div>
+          <button type="button" id="reset-list-options" class="list-reset" hidden>Сбросить фильтры</button>
 
           <p id="storage-message" class="storage-message" hidden>Браузер не смог сохранить изменения. Они могут пропасть после перезагрузки.</p>
           <p id="visible-count" class="visually-hidden" aria-live="polite">0 задач</p>
-
-          <div class="search" id="search-field" hidden>
-            <label class="visually-hidden" for="task-search">Поиск задач</label>
-            <input id="task-search" type="search" placeholder="Найти по названию" autocomplete="off">
-          </div>
 
           <div id="task-list" class="task-list" hidden></div>
           <div id="task-empty" class="empty">
@@ -151,26 +162,28 @@
           <h2 id="edit-heading" tabindex="-1">Изменить задачу</h2>
           <button type="button" id="close-editor" class="close-button" aria-label="Закрыть окно"><span aria-hidden="true"></span></button>
         </div>
-        <label class="edit-dialog__title">Название<input name="title" type="text" autocomplete="off" required></label>
-        <label class="edit-dialog__notes">Заметка<textarea name="notes" rows="3" placeholder="Что важно учесть?"></textarea></label>
-        <details class="edit-plan" id="edit-plan">
-          <summary>
-            <span>Планирование и иконка</span>
-            <span class="edit-plan__hint" id="edit-plan-hint"></span>
-            <span class="summary-chevron" aria-hidden="true"></span>
-          </summary>
+        <div class="editor-tabs" role="tablist" aria-label="Сведения о задаче">
+          <button type="button" id="edit-content-tab" role="tab" aria-selected="true" aria-controls="edit-content">Основное</button>
+          <button type="button" id="edit-plan-tab" role="tab" aria-selected="false" aria-controls="edit-plan" tabindex="-1">План<span class="editor-tab-dot" aria-hidden="true"></span></button>
+        </div>
+        <div id="edit-content" class="editor-panel" role="tabpanel" aria-labelledby="edit-content-tab">
+          <label class="edit-dialog__title">Название<input name="title" type="text" autocomplete="off" required></label>
+          <label class="edit-dialog__notes">Заметка<textarea name="notes" rows="3" placeholder="Что важно учесть?"></textarea></label>
+        </div>
+        <div id="edit-plan" class="editor-panel" role="tabpanel" aria-labelledby="edit-plan-tab" hidden>
           <div class="plan-fields">
             <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
             <label>Время<input name="time" type="time" disabled></label>
-            <label>Оценка, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+            <label>Длительность, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
           </div>
           <fieldset class="icon-field">
             <legend>Иконка задачи</legend>
             <div class="icon-options"></div>
           </fieldset>
-        </details>
+        </div>
         <p id="edit-message" class="edit-dialog__message" role="status"></p>
         <div class="edit-dialog__footer">
+          <button type="button" id="delete-editor" class="edit-dialog__delete" aria-label="Удалить задачу"><span class="swipe-erase" aria-hidden="true"></span></button>
           <button type="button" id="cancel-editor" class="secondary-button">Отмена</button>
           <button type="submit" class="primary-button">Сохранить</button>
         </div>
@@ -178,16 +191,18 @@
     </dialog>
 
     <dialog id="guide-dialog" class="guide" aria-labelledby="guide-title" aria-describedby="guide-text">
-      <div class="guide__top">
-        <div class="guide__mascot" id="guide-mascot" aria-hidden="true"></div>
-        <span class="guide__step" id="guide-step"></span>
+      <div class="guide__scene">
         <button type="button" class="close-button" id="guide-skip" aria-label="Пропустить обучение"><span aria-hidden="true"></span></button>
-      </div>
-      <h2 id="guide-title" tabindex="-1"></h2>
-      <p id="guide-text"></p>
-      <div class="guide__actions">
-        <button type="button" id="guide-back" class="secondary-button" hidden>Назад</button>
-        <button type="button" id="guide-next" class="primary-button">Дальше</button>
+        <div class="guide__mascot" id="guide-mascot" data-mascot aria-hidden="true"></div>
+        <div class="guide__story">
+          <span class="guide__step" id="guide-step"></span>
+          <h2 id="guide-title" tabindex="-1"></h2>
+          <p id="guide-text"></p>
+        </div>
+        <div class="guide__actions">
+          <button type="button" id="guide-back" class="secondary-button" hidden>Назад</button>
+          <button type="button" id="guide-next" class="primary-button">Покажи</button>
+        </div>
       </div>
     </dialog>
 
@@ -201,6 +216,7 @@
         </div>
         <p id="celebration-count" class="celebration__count"></p>
         <h2 id="celebration-heading">Все задачи выполнены</h2>
+        <p id="celebration-line" class="celebration__line"></p>
         <button type="button" id="celebration-close" class="celebration__close" autofocus>К списку</button>
       </div>
     </dialog>
@@ -208,10 +224,10 @@
     <template id="task-template">
       <li class="task">
         <div class="task__swipe-lane" aria-hidden="true">
-          <span class="task__swipe-status">Готово</span>
-          <span class="task__swipe-remove">Удалить</span>
+          <span class="task__swipe-status"></span>
+          <span class="task__swipe-remove"><span class="swipe-erase"></span></span>
         </div>
-        <button class="task__swipe-delete" type="button" hidden>Удалить</button>
+        <button class="task__swipe-delete" type="button" aria-label="Удалить задачу" hidden><span class="swipe-erase" aria-hidden="true"></span></button>
         <div class="task__surface">
           <label class="task__label">
             <input class="task__toggle" type="checkbox">

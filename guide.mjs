@@ -1,31 +1,43 @@
-export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v1';
+export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v2';
 
 const steps = [
   {
     title: 'Привет, я Рыжик',
-    text: 'Это «Задачник», тестовое задание Тимофея Чебатуркина. За три коротких шага покажу, как им пользоваться.',
+    text: 'Это «Твой Задачник», тестовый проект Тимофея Чебатуркина. Помогу разобрать список и довести побольше дел до галочки. Начнём?',
   },
   {
-    title: 'Добавь задачу',
-    text: 'Введи название и нажми Enter или «Добавить». В деталях можно выбрать дату, время, длительность и иконку.',
+    title: 'Запиши, пока помнишь',
+    text: 'Для задачи хватит названия. Если важно, когда за неё взяться, нажми «Запланировать» и выбери дату или время.',
     target: '#task-form',
   },
   {
-    title: 'Выбери день',
-    text: 'Листай календарь и нажми на дату, чтобы увидеть дела на день. Запланированную дату можно поменять внутри самой задачи.',
+    title: 'Посмотри, что на день',
+    text: 'Листай неделю и нажми на дату. Останутся дела на этот день. Повторное нажатие вернёт весь список.',
     target: '.calendar',
   },
   {
-    title: 'Отметь или убери',
-    text: 'Свайп вправо отмечает задачу или возвращает её в работу. Свайп влево открывает удаление, после него есть «Отменить». Название открывает задачу.',
+    title: 'Одно дело с плеч',
+    text: 'Нажми галочку или смахни задачу вправо. Свайп влево открывает удаление, его можно отменить. По нажатию на название откроются детали.',
     target: '.task-panel',
   },
 ];
 
+const addLines = [
+  'Записал. Теперь можно не держать это в голове.',
+  'На бумаге… ладно, почти.',
+  'Есть. Один пункт уже вышел из головы.',
+];
+const lastLines = [
+  'Осталось одно. Почти можно выдохнуть.',
+  'Ещё один пункт, и список можно закрыть.',
+  'Вижу финиш. Куда положить галочку?',
+];
+
 export function createGuide({ reducedMotion, showPreview }) {
   const root = document.documentElement;
+  const workspace = document.querySelector('.workspace');
+  const undoToast = document.querySelector('#undo-toast');
   const dialog = document.querySelector('#guide-dialog');
-  const template = document.querySelector('#mascot-template');
   const guideMascot = document.querySelector('#guide-mascot');
   const title = document.querySelector('#guide-title');
   const text = document.querySelector('#guide-text');
@@ -37,15 +49,15 @@ export function createGuide({ reducedMotion, showPreview }) {
   const replayOptions = document.querySelector('#replay-options');
   const stage = document.querySelector('#mascot-stage');
   const line = document.querySelector('#mascot-line');
-
   let step = 0;
   let highlighted;
   let returnFocus;
-  let openTimer;
+  let docking;
   let entranceTimer;
   let lineTimer;
   let lastLine = 0;
-  let firstAdd = true;
+  let addCount = 0;
+  let lastCount = 0;
 
   function markSeen() {
     try {
@@ -64,74 +76,118 @@ export function createGuide({ reducedMotion, showPreview }) {
   }
 
   function start(replaying = false) {
-    clearTimeout(openTimer);
+    if (document.querySelector('#edit-dialog[open], #celebration[open]')) return;
+    if (!replaying && (hasSeen() || document.activeElement?.matches('input, textarea, select'))) return;
     clearTimeout(entranceTimer);
+    docking?.cancel();
     clearLine();
-    if (replaying) window.scrollTo({ top: 0, behavior: 'instant' });
-    if (!reducedMotion.matches) {
-      root.classList.remove('intro-playing');
-      void root.offsetWidth;
-      root.classList.add('intro-playing');
-      entranceTimer = setTimeout(() => root.classList.remove('intro-playing'), 880);
-    }
-
-    openTimer = setTimeout(() => {
-      if (document.querySelector('#edit-dialog[open], #celebration[open]')) return;
-      if (!replaying && document.activeElement?.matches('input, textarea, select')) return;
-
-      returnFocus = replaying ? replayToggle : document.activeElement;
-      step = 0;
-      if (!dialog.open) dialog.show();
-      markSeen();
-      document.body.classList.add('guide-open');
-      renderStep();
-    }, reducedMotion.matches ? 0 : 590);
+    returnFocus = replaying ? replayToggle : document.activeElement;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    root.classList.remove('intro-reveal');
+    root.classList.add('intro-stage');
+    workspace.inert = true;
+    undoToast.inert = true;
+    document.body.classList.add('guide-open');
+    dialog.dataset.mode = 'intro';
+    step = 0;
+    renderStep();
+    if (!dialog.open) dialog.show();
+    title.focus({ preventScroll: true });
+    markSeen();
   }
 
-  function renderStep() {
+  function revealWorkspace() {
+    root.classList.remove('intro-stage');
+    workspace.inert = false;
+    undoToast.inert = false;
+    if (reducedMotion.matches) return;
+    root.classList.add('intro-reveal');
+    entranceTimer = setTimeout(() => root.classList.remove('intro-reveal'), 780);
+  }
+
+  async function dockMascot() {
+    if (dialog.dataset.mode !== 'intro') return;
+    const source = guideMascot.getBoundingClientRect();
+    const destination = stage.querySelector('.page-header__mascot').getBoundingClientRect();
+    dialog.dataset.mode = 'docking';
+    revealWorkspace();
+
+    if (!reducedMotion.matches && source.width && destination.width) {
+      const x = destination.x + (destination.width - source.width) / 2 - source.x;
+      const y = destination.y + (destination.height - source.height) / 2 - source.y;
+      const scale = destination.width / source.width;
+      docking = guideMascot.animate([
+        { transform: 'translate(0, 0) scale(1)' },
+        { transform: 'translate(' + x * 0.3 + 'px, ' + (y * 0.3 - 25) + 'px) scale(0.94) rotate(-8deg)', offset: 0.3 },
+        { transform: 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')' },
+      ], { duration: 640, easing: 'cubic-bezier(.36,.1,.25,1)', fill: 'forwards' });
+      try {
+        await docking.finished;
+      } catch {
+        return;
+      }
+    }
+
+    if (!dialog.open || dialog.dataset.mode !== 'docking') return;
+    docking?.cancel();
+    docking = null;
+    dialog.dataset.mode = 'coach';
+    step = 1;
+    const active = document.activeElement;
+    renderStep(active === document.body || dialog.contains(active));
+  }
+
+  function renderStep(takeFocus = true) {
     const current = steps[step];
     highlighted?.classList.remove('guide-target');
     highlighted = current.target ? document.querySelector(current.target) : null;
     highlighted?.classList.add('guide-target');
-
-    guideMascot.replaceChildren(template.content.cloneNode(true));
-    indicator.textContent = (step + 1) + ' / ' + steps.length;
+    indicator.textContent = step ? step + ' / ' + (steps.length - 1) : '';
     title.textContent = current.title;
     text.textContent = current.text;
-    back.hidden = step === 0;
-    next.textContent = step === steps.length - 1 ? 'Начать' : 'Дальше';
-    title.focus({ preventScroll: true });
+    back.hidden = step <= 1;
+    next.textContent = step === 0 ? 'Покажи' : step === steps.length - 1 ? 'Начать' : 'Дальше';
+    if (step && takeFocus) title.focus({ preventScroll: true });
 
-    if (highlighted) {
+    if (highlighted && takeFocus) {
       const area = highlighted.getBoundingClientRect();
-      if (area.top < 18 || area.top + Math.min(area.height, 115) > dialog.getBoundingClientRect().top - 14) {
+      if (area.top < 18 || area.top + Math.min(area.height, 122) > dialog.getBoundingClientRect().top - 14) {
         highlighted.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
       }
     }
   }
 
   next.addEventListener('click', () => {
-    if (step === steps.length - 1) dialog.close();
-    else {
+    if (!step) {
+      dockMascot();
+    } else if (step === steps.length - 1) {
+      dialog.close();
+    } else {
       step += 1;
       renderStep();
     }
   });
   back.addEventListener('click', () => {
-    if (step > 0) {
-      step -= 1;
-      renderStep();
-    }
+    if (step <= 1) return;
+    step -= 1;
+    renderStep();
   });
+
   document.querySelector('#guide-skip').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
+    const introSkipped = dialog.dataset.mode === 'intro';
+    docking?.cancel();
+    docking = null;
+    delete dialog.dataset.mode;
     highlighted?.classList.remove('guide-target');
     highlighted = null;
     document.body.classList.remove('guide-open');
-    if (!returnFocus || document.querySelector('#edit-dialog[open], #celebration[open]')) return;
+    if (introSkipped) revealWorkspace();
 
+    if (!returnFocus || document.querySelector('#edit-dialog[open], #celebration[open]')) return;
     const active = document.activeElement;
     if (active !== document.body && !dialog.contains(active) && isOnScreen(active)) return;
+
     const candidates = [
       returnFocus,
       document.querySelector('#task-form button[type=submit]'),
@@ -165,7 +221,6 @@ export function createGuide({ reducedMotion, showPreview }) {
       returnFocus = null;
       dialog.close();
     }
-    clearTimeout(openTimer);
     showPreview();
   });
 
@@ -189,34 +244,39 @@ export function createGuide({ reducedMotion, showPreview }) {
   }
 
   function react(message) {
-    if (dialog.open || root.classList.contains('intro-playing')) return;
+    if (dialog.open) return;
     if (!reducedMotion.matches) {
       stage.classList.remove('mascot-stage--reacting');
       void stage.offsetWidth;
       stage.classList.add('mascot-stage--reacting');
     }
-    if (!message || Date.now() - lastLine < 6500) return;
+    if (!message || Date.now() - lastLine < 6000) return;
 
     lastLine = Date.now();
     clearLine();
     line.textContent = message;
     stage.classList.add('mascot-stage--speaking');
-    lineTimer = setTimeout(clearLine, 3800);
+    lineTimer = setTimeout(clearLine, 4400);
   }
 
   function reactToAdd(remaining) {
-    const message = remaining === 5 ? 'Пять дел. Для начала хватит одного.' :
-      remaining === 8 ? 'Восемь дел. Самое короткое, кажется, уже ждёт.' :
-        firstAdd ? 'Записал. Одной мыслью меньше.' : '';
-    firstAdd = false;
-    react(message);
+    addCount += 1;
+    if (remaining === 5) react('Пять дел. Для начала хватит одного.');
+    else if (remaining === 8) react('Восемь дел. Что из этого займёт две минуты?');
+    else if (addCount % 3 === 1) react(addLines[Math.floor(addCount / 3) % addLines.length]);
+    else react();
   }
 
   function reactToCheck(remaining, total) {
-    if (remaining === 1 && total > 2) react('Осталось одно. Почти можно выдохнуть.');
+    if (remaining === 1 && total > 2) {
+      react(lastLines[lastCount % lastLines.length]);
+      lastCount += 1;
+    } else if (total >= 4 && remaining === Math.floor(total / 2)) {
+      react('Половина позади. Дальше уже короче.');
+    }
   }
 
-  root.classList.remove('intro-queued');
-  if (!hasSeen()) start();
+  root.classList.remove('intro-pending');
+  start();
   return { reactToAdd, reactToCheck };
 }

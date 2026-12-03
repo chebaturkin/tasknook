@@ -1,0 +1,48 @@
+.telegram-mini-app {
+  --mini-top: max(var(--telegram-top, 0px), env(safe-area-inset-top, 0px));
+  --mini-right: max(var(--telegram-right, 0px), env(safe-area-inset-right, 0px));
+  --mini-bottom: max(var(--telegram-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --mini-left: max(var(--telegram-left, 0px), env(safe-area-inset-left, 0px));
+}
+
+.telegram-mini-app body {
+  padding: var(--mini-top) var(--mini-right) var(--mini-bottom) var(--mini-left);
+}
+
+.telegram-mini-app .guide:not([data-mode='intro'], [data-mode='docking']) {
+  right: max(0.625rem, var(--mini-right));
+  bottom: max(0.625rem, var(--mini-bottom));
+  max-width: calc(100% - var(--mini-left) - var(--mini-right) - 1.25rem);
+  max-height: calc(100dvh - var(--mini-top) - var(--mini-bottom) - 1.25rem);
+}
+
+.telegram-mini-app .guide[data-mode='intro'] .guide__scene {
+  padding: max(3rem, var(--mini-top)) max(1.4rem, var(--mini-right))
+    max(3rem, var(--mini-bottom)) max(1.4rem, var(--mini-left));
+}
+
+.telegram-mini-app .guide[data-mode='intro'] .guide__scene > .close-button {
+  top: max(0.7rem, var(--mini-top));
+  right: max(0.7rem, var(--mini-right));
+}
+
+.telegram-mini-app .edit-dialog {
+  max-height: calc(100dvh - var(--mini-top) - var(--mini-bottom) - 1.25rem);
+}
+
+.telegram-mini-app .celebration {
+  padding: var(--mini-top) var(--mini-right) var(--mini-bottom) var(--mini-left);
+}
+
+.telegram-mini-app .undo {
+  bottom: max(0.9rem, var(--mini-bottom));
+}
+
+@media (max-width: 45rem) {
+  .telegram-mini-app .edit-dialog {
+    padding-right: max(1.05rem, var(--mini-right));
+    padding-bottom: max(1rem, var(--mini-bottom));
+    padding-left: max(1.05rem, var(--mini-left));
+    max-height: calc(100dvh - var(--mini-top) - 0.65rem);
+  }
+}

@@ -76,7 +76,7 @@ input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
 .progress__count { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .progress__count strong { color: var(--accent-deep); font-weight: 710; }
 .progress__track {
-  height: 0.31rem;
+  height: 0.25rem;
   border-radius: 0.3rem;
   background: linear-gradient(90deg, #d17b48 var(--progress), #ece3d9 0);
   mask-image: repeating-linear-gradient(90deg, #000 0 calc(var(--segment, 20%) - 2px), transparent 0 var(--segment, 20%));
@@ -217,7 +217,7 @@ input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
 
 .composer { display: grid; grid-template-areas: 'input' 'details'; grid-template-columns: minmax(0, 1fr); }
 .composer__row { grid-area: input; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.45rem; }
-.composer__row input, .plan-fields input, .edit-dialog__title input, .edit-dialog__notes textarea, .search input {
+.composer__row input, .plan-fields input, .edit-dialog__title input, .edit-dialog__notes textarea {
   width: 100%;
   min-width: 0;
   min-height: 2.82rem;
@@ -265,7 +265,7 @@ input:focus { border-color: #bc7953; }
   align-items: center;
   gap: 0.42rem;
   min-height: 2.15rem;
-  max-width: calc(100% - 10.1rem);
+  max-width: 100%;
   padding: 0.25rem 0.4rem;
   border-radius: 0.48rem;
   color: var(--muted);
@@ -276,16 +276,6 @@ input:focus { border-color: #bc7953; }
 }
 .composer__plan summary > span { flex: none; }
 .composer__plan summary #composer-plan-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.composer__tools {
-  grid-area: details;
-  align-self: start;
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  z-index: 1;
-  margin-top: 0.36rem;
-}
 .composer__plan summary::-webkit-details-marker { display: none; }
 .clock-icon { position: relative; width: 0.78rem; height: 0.78rem; border: 1px solid currentColor; border-radius: 50%; }
 .clock-icon::after { position: absolute; inset: 21% 23% 43% 46%; border: solid currentColor; border-width: 0 0 1px 1px; content: ''; }
@@ -318,7 +308,7 @@ input:focus { border-color: #bc7953; }
 }
 .sort::after { position: absolute; top: 43%; right: 0.49rem; width: 0.35rem; height: 0.35rem; border: solid var(--muted); border-width: 0 1px 1px 0; transform: rotate(45deg); pointer-events: none; content: ''; }
 
-.search-toggle, .task__delete, .close-button {
+.task__delete, .close-button {
   display: grid;
   width: 2.65rem;
   height: 2.65rem;
@@ -331,12 +321,8 @@ input:focus { border-color: #bc7953; }
   color: var(--muted);
   transition: background-color 160ms, color 160ms, transform 160ms var(--ease);
 }
-.search-toggle { width: 2.28rem; height: 2.28rem; }
-.search-toggle[aria-expanded='true'] { background: var(--tint); color: var(--accent-deep); }
 .search__icon { position: relative; top: -0.08rem; left: -0.08rem; width: 0.81rem; height: 0.81rem; border: 1.45px solid currentColor; border-radius: 50%; }
 .search__icon::after { position: absolute; top: 89%; left: 80%; width: 0.36rem; height: 1.45px; border-radius: 2px; background: currentColor; transform: rotate(47deg); transform-origin: left center; content: ''; }
-.search { margin: 0.48rem 0 0.15rem; animation: rise 190ms var(--ease) both; }
-.search input { min-height: 2.52rem; }
 
 .task-list { margin: 0.82rem 0 0; }
 .task-group + .task-group { margin-top: 1.18rem; }
@@ -347,7 +333,6 @@ input:focus { border-color: #bc7953; }
   gap: 0.65rem;
   min-height: 2.75rem;
   padding: 0.1rem 0.68rem;
-  border-bottom: 1px solid var(--line);
 }
 .task-group__title { margin: 0; font-size: 0.98rem; letter-spacing: -0.028em; font-weight: 660; }
 .task-group__progress { display: flex; flex: none; align-items: center; gap: 0.47rem; }
@@ -360,14 +345,11 @@ input:focus { border-color: #bc7953; }
   transition: --day-fill 490ms var(--ease);
 }
 .task-group__rows { margin: 0; padding: 0; list-style: none; }
-.task-list > .task-group__rows { border-top: 1px solid var(--line); }
 .task {
   position: relative;
   isolation: isolate;
   min-width: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0.63rem 0.63rem 0 0;
-  transition: background-color 170ms;
+  border-radius: 0.82rem;
 }
 .task--new { animation: rise 270ms var(--ease) var(--enter-delay, 0ms) both; }
 .task--leaving { overflow: hidden; pointer-events: none; }
@@ -424,7 +406,7 @@ input:focus { border-color: #bc7953; }
 .task--just-done .task__check::before { animation: check-bloom 410ms ease-out; }
 @keyframes row-confirm {
   0%, 100% { opacity: 0; }
-  26% { opacity: 0.78; }
+  22% { opacity: 0.18; }
 }
 @keyframes check-bloom {
   from { opacity: 0.8; transform: scale(0.9); }
@@ -445,7 +427,7 @@ input:focus { border-color: #bc7953; }
 .task__toggle:checked + .task__check { border-color: #e6a16c; background: #ffd3ad; }
 .task__toggle:checked + .task__check::after { opacity: 1; transform: translateY(-12%) rotate(42deg) scale(1); }
 .task:has(.task__toggle:checked) .task__title { color: var(--muted); text-decoration-color: #aa9380; }
-.task__delete:active, .search-toggle:active { transform: scale(0.9); }
+.task__delete:active { transform: scale(0.9); }
 
 
 .empty { padding: clamp(2.2rem, 7vw, 3.4rem) 0.24rem; }
@@ -582,8 +564,8 @@ input:focus { border-color: #bc7953; }
 
 @media (hover: hover) {
   .calendar__reset:hover, .week-button:hover, .composer__plan summary:hover, .sort select:hover,
-  .search-toggle:hover, .task__delete:hover, .close-button:hover, .secondary-button:hover { background: var(--tint); color: var(--accent-deep); }
-  .status-nav__button:not([aria-pressed='true']):hover, .task:hover { background: #f2ece4; color: var(--accent-deep); }
+  .task__delete:hover, .close-button:hover, .secondary-button:hover { background: var(--tint); color: var(--accent-deep); }
+  .status-nav__button:not([aria-pressed='true']):hover { color: var(--accent-deep); }
   .task__body:hover { color: var(--accent-deep); }
   .calendar-day:not([aria-pressed='true']):hover { background: #f3e8ddbf; border-color: #d7bca6; transform: translateY(-2px); }
   .calendar-day[aria-pressed='true']:hover { color: #3a251a; }
@@ -649,7 +631,7 @@ input:focus { border-color: #bc7953; }
   .primary-button:active, .primary-button:hover .plus-icon, .secondary-button:active, .task__label:active .task__check,
   .task__delete:active, .calendar-day:active, .week-button:active,
   .calendar-day:not([aria-pressed='true']):hover, .status-nav__button:active,
-  .search-toggle:active, .empty__action:active, .celebration__close:active { transform: none; }
+  .empty__action:active, .celebration__close:active { transform: none; }
 }
 
 @media (forced-colors: active) {

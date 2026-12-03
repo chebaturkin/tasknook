@@ -1,4 +1,4 @@
-const REVEAL_WIDTH = 88;
+const REVEAL_WIDTH = 64;
 const DEAD_ZONE = 10;
 const REVEAL_THRESHOLD = 40;
 
@@ -46,7 +46,7 @@ export function bindTaskGestures(list) {
 
     const checkbox = row.querySelector('.task__toggle');
     const opened = openRow === row;
-    row.querySelector('.task__swipe-status').textContent = checkbox.checked ? 'В работу' : 'Готово';
+    row.toggleAttribute('data-swipe-restore', checkbox.checked);
     drag = {
       id: event.pointerId, row, checkbox, opened, startX: event.clientX, startY: event.clientY,
       width: row.clientWidth, offset: opened ? -REVEAL_WIDTH : 0, active: false,

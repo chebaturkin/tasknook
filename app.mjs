@@ -6,6 +6,7 @@ import { dateKey, formatDay, fromDateKey, plusDays } from './calendar.mjs';
 import { createDateRail } from './date-rail.mjs';
 import { createGuide } from './guide.mjs';
 import { bindTaskGestures } from './task-gestures.mjs';
+import { initTelegram } from './telegram.mjs';
 
 const form = document.querySelector('#task-form');
 const input = document.querySelector('#task-title');
@@ -26,8 +27,9 @@ const storageAnnouncement = document.querySelector('#storage-announcement');
 const storageMessage = document.querySelector('#storage-message');
 const statusNav = document.querySelector('#status-nav');
 const search = document.querySelector('#task-search');
-const searchToggle = document.querySelector('#search-toggle');
-const searchField = document.querySelector('#search-field');
+const listOptionsToggle = document.querySelector('#list-options-toggle');
+const listOptions = document.querySelector('#list-options');
+const resetListOptions = document.querySelector('#reset-list-options');
 const sort = document.querySelector('#task-sort');
 const visibleCount = document.querySelector('#visible-count');
 const clearDay = document.querySelector('#clear-day');
@@ -35,12 +37,14 @@ const editDialog = document.querySelector('#edit-dialog');
 const editForm = document.querySelector('#edit-form');
 const editMessage = document.querySelector('#edit-message');
 const editPlan = document.querySelector('#edit-plan');
-const editPlanHint = document.querySelector('#edit-plan-hint');
+const editContent = document.querySelector('#edit-content');
+const editorTabs = [...editForm.querySelectorAll('[role=tab]')];
 const undoToast = document.querySelector('#undo-toast');
 const undoButton = document.querySelector('#undo-delete');
 const celebration = document.querySelector('#celebration');
 const celebrationCount = document.querySelector('#celebration-count');
 const celebrationHeading = document.querySelector('#celebration-heading');
+const celebrationLine = document.querySelector('#celebration-line');
 const celebrationParticles = document.querySelector('#celebration-particles');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const plural = new Intl.PluralRules('ru');
@@ -54,6 +58,7 @@ let editingTask = null;
 let deletedTask = null;
 let resultsAnimation;
 let celebrationTimer;
+let handledInvalid = false;
 
 const dateRail = createDateRail({
   viewport: document.querySelector('#calendar-viewport'),
@@ -81,6 +86,8 @@ const guide = createGuide({ reducedMotion, showPreview: () => showCelebration(0,
 
 refreshFromStorage();
 renderView();
+const telegram = initTelegram();
+rotateSuggestions();
 
 const demoUrl = new URL(window.location.href);
 if (demoUrl.searchParams.get('example') === '1') {
@@ -114,9 +121,7 @@ form.addEventListener('submit', (event) => {
   const task = next[0];
   updateTasks(next, (storage) => saveNewTask(storage, task));
   makeVisible(task);
-  const sortOrder = sort.value;
   form.reset();
-  sort.value = sortOrder;
   writePlanDate(form, selectedDate);
   updatePlanFields(form);
   planner.open = false;
@@ -133,8 +138,22 @@ for (const editor of [form, editForm]) {
   });
 }
 editForm.addEventListener('invalid', (event) => {
-  if (editPlan.contains(event.target)) editPlan.open = true;
+  if (handledInvalid) return;
+  handledInvalid = true;
+  selectEditorTab(editPlan.contains(event.target) ? 1 : 0);
+  setTimeout(() => { handledInvalid = false; }, 0);
 }, { capture: true });
+
+for (const [index, tab] of editorTabs.entries()) {
+  tab.addEventListener('click', () => selectEditorTab(index));
+  tab.addEventListener('keydown', (event) => {
+    const target = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    selectEditorTab(target);
+    editorTabs[target].focus();
+  });
+}
 
 statusNav.addEventListener('click', (event) => {
   const button = event.target.closest('[data-status]');
@@ -145,12 +164,19 @@ statusNav.addEventListener('click', (event) => {
 });
 
 search.addEventListener('input', () => renderResults());
-searchToggle.addEventListener('click', () => setSearchOpen(searchField.hidden));
-search.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    setSearchOpen(false);
-  }
+listOptionsToggle.addEventListener('click', () => setListOptionsOpen(listOptions.hidden));
+listOptions.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  setListOptionsOpen(false);
+  listOptionsToggle.focus();
+});
+resetListOptions.addEventListener('click', () => {
+  status = 'all';
+  search.value = '';
+  sort.value = 'schedule';
+  renderView({ animate: true });
+  listOptionsToggle.focus();
 });
 sort.addEventListener('change', () => renderResults({ animate: true }));
 
@@ -180,6 +206,7 @@ list.addEventListener('change', (event) => {
   const icon = checked && !reducedMotion.matches ? playCheckedFeedback(row) : false;
   if (!checked) row.classList.remove('task--just-done');
   updateTasks(next, (storage) => saveTaskDone(storage, id, checked));
+  if (checked) telegram.completeTask();
   if (status !== 'all') {
     focusNeighbor(row, '.task__toggle');
     if (icon) {
@@ -209,25 +236,32 @@ list.addEventListener('click', (event) => {
   if (!button) return;
 
   const id = button.closest('.task').dataset.id;
-  refreshFromStorage();
-  const row = findRow(id);
-  const task = tasks.find((item) => item.id === id);
-  if (!row || !task) return;
-
-  if (button.classList.contains('task__edit')) {
-    openEditor(task);
+  if (!button.classList.contains('task__edit')) {
+    removeTask(id);
     return;
   }
+  refreshFromStorage();
+  const task = tasks.find((item) => item.id === id);
+  if (task && findRow(id)) openEditor(task);
+});
 
-  focusNeighbor(row, '.task__delete');
+function removeTask(id) {
+  refreshFromStorage();
+  const task = tasks.find((item) => item.id === id);
+  if (!task) return false;
+
+  const row = findRow(id);
+  if (row) focusNeighbor(row, '.task__delete');
   gestures.closeDelete();
   updateTasks(deleteTask(tasks, id), (storage) => removeSavedTask(storage, id));
-  removeRow(row);
+  if (row) removeRow(row);
+  else updateListVisibility();
   updateOverview();
   deletedTask = task;
   undoToast.hidden = false;
   announcement.textContent = 'Задача «' + task.title + '» удалена. Доступна отмена удаления.';
-});
+  return true;
+}
 
 undoButton.addEventListener('click', () => {
   if (!deletedTask) return;
@@ -257,6 +291,7 @@ editForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const title = editForm.elements.title.value.trim();
   if (!title) {
+    selectEditorTab(0);
     editForm.elements.title.setCustomValidity('Введи название задачи.');
     editForm.elements.title.reportValidity();
     return;
@@ -284,9 +319,15 @@ editForm.addEventListener('submit', (event) => {
 
 document.querySelector('#close-editor').addEventListener('click', () => editDialog.close());
 document.querySelector('#cancel-editor').addEventListener('click', () => editDialog.close());
+document.querySelector('#delete-editor').addEventListener('click', () => {
+  if (!editingTask) return;
+  if (removeTask(editingTask.id)) editDialog.close();
+  else editMessage.textContent = 'Задача уже удалена в другой вкладке.';
+});
 editDialog.addEventListener('close', () => {
   const row = editingTask && findRow(editingTask.id);
-  (row?.querySelector('.task__edit') ?? input).focus();
+  if (editingTask?.id === deletedTask?.id && !undoToast.hidden) undoButton.focus({ preventScroll: true });
+  else (row?.querySelector('.task__edit') ?? input).focus();
   editingTask = null;
 });
 
@@ -320,19 +361,29 @@ function renderView(options) {
   updateOverview();
 }
 
-function setSearchOpen(open) {
-  searchField.hidden = !open;
-  searchToggle.setAttribute('aria-expanded', String(open));
-  if (open) {
-    search.focus();
-    return;
-  }
+function setListOptionsOpen(open) {
+  listOptions.hidden = !open;
+  listOptionsToggle.setAttribute('aria-expanded', String(open));
+}
 
-  if (search.value) {
-    search.value = '';
-    renderResults({ animate: true });
-  }
-  searchToggle.focus();
+function rotateSuggestions() {
+  const hint = document.querySelector('#task-suggestion');
+  const suggestions = [hint.textContent, 'Вернуть книгу', 'Разобрать фото с выходных', 'Записаться к врачу', 'Придумать ужин', 'Узнать у бабушки рецепт пирога'];
+  let index = 0;
+  setInterval(async () => {
+    if (document.hidden || document.activeElement === input || input.value || reducedMotion.matches || document.body.classList.contains('guide-open')) return;
+    const out = hint.animate(
+      [{ opacity: 0.75, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }],
+      { duration: 150, easing: 'ease-in' },
+    );
+    await out.finished;
+    index = (index + 1) % suggestions.length;
+    hint.textContent = suggestions[index];
+    hint.animate(
+      [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 0.75, transform: 'translateY(0)' }],
+      { duration: 230, easing: 'ease-out' },
+    );
+  }, 3600);
 }
 
 function currentResults() {
@@ -504,6 +555,10 @@ function updateListVisibility() {
     exampleButton.hidden = !isNew;
   }
 
+  const filtered = status !== 'all' || Boolean(search.value.trim()) || sort.value !== 'schedule';
+  listOptionsToggle.toggleAttribute('data-filtered', filtered);
+  listOptionsToggle.setAttribute('aria-label', filtered ? 'Поиск и фильтры, есть настройки' : 'Поиск и фильтры');
+  resetListOptions.hidden = !filtered;
   visibleCount.textContent = taskCount(currentResults().length);
 }
 
@@ -521,10 +576,19 @@ function openEditor(task) {
   editForm.elements.estimate.value = task.estimate ?? '';
   editForm.elements.icon.value = task.icon;
   editForm.elements.notes.value = task.notes;
-  editPlan.open = false;
+  selectEditorTab(0);
   updatePlanFields(editForm);
   editDialog.showModal();
   document.querySelector('#edit-heading').focus({ preventScroll: true });
+}
+
+function selectEditorTab(selected) {
+  for (const [index, tab] of editorTabs.entries()) {
+    tab.setAttribute('aria-selected', String(index === selected));
+    tab.tabIndex = index === selected ? 0 : -1;
+  }
+  editContent.hidden = selected !== 0;
+  editPlan.hidden = selected !== 1;
 }
 
 function readPlan(editor) {
@@ -552,19 +616,14 @@ function writePlanDate(editor, date) {
 }
 
 function updatePlanFields(editor) {
-  const { date, time, estimate, icon } = readPlan(editor);
+  const { date, estimate, icon } = readPlan(editor);
   editor.elements.time.disabled = !date;
   if (!date) editor.elements.time.value = '';
   if (editor !== editForm) return;
 
-  const pieces = [];
-  if (date) {
-    pieces.push(formatDay(fromDateKey(date), true));
-    if (time) pieces.push(time);
-  }
-  if (estimate) pieces.push('≈ ' + estimate + ' мин');
-  if (icon) pieces.push(TASK_ICONS[icon]);
-  editPlanHint.textContent = pieces.slice(0, 2).join(' · ');
+  const hasPlan = Boolean(date || estimate || icon);
+  editorTabs[1].toggleAttribute('data-populated', hasPlan);
+  editorTabs[1].setAttribute('aria-label', hasPlan ? 'План, есть детали' : 'План');
 }
 
 function buildIconOptions(options) {
@@ -687,6 +746,9 @@ function showCelebration(count, preview = false) {
   celebrationHeading.textContent = preview ? 'Финал с Рыжиком' : 'Все задачи выполнены';
   celebrationCount.hidden = preview;
   celebrationCount.textContent = count + ' из ' + count;
+  const finaleLines = ['Список закрыт. Можно и чай.', 'Галочки на месте. Свободное время тоже.', 'Всё зачёркнуто. Хорошо звучит, правда?'];
+  celebrationLine.textContent = preview ? 'Так Рыжик отмечает последний пункт в списке.' :
+    count === 1 ? 'Одно дело с плеч. Тоже результат.' : finaleLines[count % finaleLines.length];
   if (!reducedMotion.matches) {
     const spread = Math.min(window.innerWidth, window.innerHeight);
     const pieces = Array.from({ length: 26 }, (_, index) => {
