@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Личный список задач с сохранением в браузере.">
+    <meta name="theme-color" content="#edf0f7">
+    <title>Дела · Список задач</title>
+    <link rel="icon" href="./assets/icon.png" type="image/png">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <main class="workspace">
+      <header class="workspace__header">
+        <span class="mark" aria-hidden="true"></span>
+        <h1>Список задач</h1>
+      </header>
+
+      <div class="workspace__body">
+        <section class="task-panel" aria-label="Список задач">
+          <form id="task-form" class="composer">
+            <label class="visually-hidden" for="task-title">Новая задача</label>
+            <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" required>
+            <button type="submit" class="composer__submit">
+              <span class="plus-icon" aria-hidden="true"></span>
+              Добавить
+            </button>
+          </form>
+
+          <p id="storage-message" class="storage-message" hidden>Браузер не смог сохранить задачи. Новые изменения могут пропасть после перезагрузки.</p>
+          <ul id="task-list" class="task-list" role="list" aria-label="Задачи" hidden></ul>
+          <div id="task-empty" class="empty">
+            <div class="empty__illustration" aria-hidden="true">
+              <span class="empty__sheet empty__sheet--back"></span>
+              <span class="empty__sheet empty__sheet--front">
+                <span class="empty__check"></span>
+                <span class="empty__lines"></span>
+              </span>
+            </div>
+            <p class="empty__title">Пока нет задач</p>
+            <p class="empty__text">Добавь первую в поле выше.</p>
+          </div>
+          <noscript>Включи JavaScript, чтобы добавлять и сохранять задачи.</noscript>
+        </section>
+
+        <aside class="progress" aria-labelledby="progress-heading">
+          <h2 id="progress-heading">Выполнено</h2>
+          <div class="progress__dial" id="task-progress">
+            <p class="progress__count">
+              <span class="visually-hidden" id="task-summary">0 из 0 задач</span>
+              <span id="task-done" aria-hidden="true">0</span>
+              <span class="progress__total" aria-hidden="true">/ <span id="task-total">0</span></span>
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      <p class="storage-note" id="storage-note">Задачи сохраняются в этом браузере</p>
+      <p id="storage-announcement" role="status" class="visually-hidden"></p>
+      <p id="task-announcement" role="status" class="visually-hidden"></p>
+    </main>
+
+    <template id="task-template">
+      <li class="task">
+        <label class="task__label">
+          <input class="task__toggle" type="checkbox">
+          <span class="task__check" aria-hidden="true"></span>
+          <span class="task__title"></span>
+        </label>
+        <button class="task__delete" type="button" aria-label="Удалить задачу">
+          <span class="trash-icon" aria-hidden="true"></span>
+        </button>
+      </li>
+    </template>
+  </body>
+</html>
