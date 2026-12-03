@@ -2,7 +2,7 @@ const REVEAL_WIDTH = 64;
 const DEAD_ZONE = 10;
 const REVEAL_THRESHOLD = 40;
 
-export function bindTaskGestures(list) {
+export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = () => true } = {}) {
   let drag;
   let openRow;
   let suppressClick = false;
@@ -39,10 +39,10 @@ export function bindTaskGestures(list) {
   }, { capture: true });
 
   list.addEventListener('pointerdown', (event) => {
-    if (!event.isPrimary || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+    if (!event.isPrimary || (event.pointerType === 'mouse' && (!allowMouse || event.button !== 0))) return;
     if (event.clientX < 16 || event.clientX > window.innerWidth - 16) return;
     const row = event.target.closest('.task:not([inert])');
-    if (!row || event.target.closest('.task__delete, .task__swipe-delete')) return;
+    if (!row || event.target.closest('.task__swipe-delete')) return;
 
     const checkbox = row.querySelector('.task__toggle');
     const opened = openRow === row;
@@ -100,7 +100,7 @@ export function bindTaskGestures(list) {
       return;
     }
 
-    if (offset < -REVEAL_THRESHOLD) {
+    if (offset < -REVEAL_THRESHOLD && canRevealDelete()) {
       showDelete(row);
       return;
     }
@@ -141,5 +141,5 @@ export function bindTaskGestures(list) {
     }
   });
 
-  return { closeDelete };
+  return { closeDelete, showDelete };
 }

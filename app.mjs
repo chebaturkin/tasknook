@@ -82,7 +82,12 @@ for (const mount of document.querySelectorAll('[data-mascot]')) {
 }
 for (const options of document.querySelectorAll('.icon-options')) buildIconOptions(options);
 const gestures = bindTaskGestures(list);
-const guide = createGuide({ reducedMotion, showPreview: () => showCelebration(0, true) });
+const guide = createGuide({
+  reducedMotion,
+  showPreview: () => showCelebration(0, true),
+  getSelectedDate: () => selectedDate,
+  restoreDate: (date) => { if (selectedDate !== date) selectDay(date); },
+});
 
 refreshFromStorage();
 renderView();
@@ -128,7 +133,7 @@ form.addEventListener('submit', (event) => {
   renderView({ entering: [task.id] });
   input.focus();
   announcement.textContent = 'Задача «' + task.title + '» добавлена.';
-  guide.reactToAdd(next.filter((item) => !item.done).length);
+  guide.reactToAdd(next.filter((item) => !item.done).length, task.icon);
 });
 
 for (const editor of [form, editForm]) {
@@ -204,7 +209,10 @@ list.addEventListener('change', (event) => {
   const newlyCompleted = checked && tasks.some((task) => !task.done);
   const next = setTaskDone(tasks, id, checked);
   const icon = checked && !reducedMotion.matches ? playCheckedFeedback(row) : false;
-  if (!checked) row.classList.remove('task--just-done');
+  if (!checked) {
+    row.classList.remove('task--just-done');
+    guide.reactToReopen();
+  }
   updateTasks(next, (storage) => saveTaskDone(storage, id, checked));
   if (checked) telegram.completeTask();
   if (status !== 'all') {
@@ -232,7 +240,7 @@ list.addEventListener('change', (event) => {
 });
 
 list.addEventListener('click', (event) => {
-  const button = event.target.closest('.task__delete, .task__swipe-delete, .task__edit');
+  const button = event.target.closest('.task__swipe-delete, .task__edit');
   if (!button) return;
 
   const id = button.closest('.task').dataset.id;
@@ -251,7 +259,7 @@ function removeTask(id) {
   if (!task) return false;
 
   const row = findRow(id);
-  if (row) focusNeighbor(row, '.task__delete');
+  if (row) focusNeighbor(row, '.task__edit');
   gestures.closeDelete();
   updateTasks(deleteTask(tasks, id), (storage) => removeSavedTask(storage, id));
   if (row) removeRow(row);
@@ -280,6 +288,7 @@ undoButton.addEventListener('click', () => {
   renderView({ entering: [task.id] });
   hideUndo();
   announcement.textContent = 'Задача «' + task.title + '» восстановлена.';
+  guide.reactToUndo();
 });
 
 document.querySelector('#undo-close').addEventListener('click', hideUndo);
@@ -413,7 +422,7 @@ function renderResults({ animate = false, entering = [] } = {}) {
 
   if (focusedRow) {
     const control = focused.matches('.task__swipe-delete') ? '.task__edit' :
-      ['.task__toggle', '.task__edit', '.task__delete'].find((name) => focused.matches(name));
+      ['.task__toggle', '.task__edit'].find((name) => focused.matches(name));
     const row = findRow(focusedRow.dataset.id);
     (row && control ? row.querySelector(control) : input).focus();
   }
@@ -498,9 +507,7 @@ function buildRow(task) {
     metadata.id = 'task-meta-' + task.id;
     edit.setAttribute('aria-describedby', metadata.id);
   }
-  for (const button of row.querySelectorAll('.task__delete, .task__swipe-delete')) {
-    button.setAttribute('aria-label', 'Удалить задачу «' + task.title + '»');
-  }
+  row.querySelector('.task__swipe-delete').setAttribute('aria-label', 'Удалить задачу «' + task.title + '»');
   return row;
 }
 

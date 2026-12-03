@@ -8,7 +8,7 @@
     <title>Твой Задачник</title>
     <script>
       try {
-        if (!localStorage.getItem('chebaturkin.todo-list.guide.v2')) {
+        if (!localStorage.getItem('chebaturkin.todo-list.guide.v3')) {
           document.documentElement.classList.add('intro-pending');
           setTimeout(() => document.documentElement.classList.remove('intro-pending'), 1350);
         }
@@ -24,12 +24,10 @@
   <body>
     <main class="workspace">
       <header class="page-header">
+        <h1 class="visually-hidden">Твой Задачник</h1>
         <div class="mascot-stage" id="mascot-stage">
           <span class="page-header__mascot" data-mascot aria-hidden="true"></span>
-          <div class="mascot-stage__copy">
-            <h1>Твой Задачник</h1>
-            <p id="mascot-line" class="mascot-line" role="status"></p>
-          </div>
+          <p id="mascot-line" class="mascot-line" role="status"></p>
         </div>
         <aside class="progress" aria-labelledby="progress-heading">
           <div class="progress__caption">
@@ -190,6 +188,8 @@
       </form>
     </dialog>
 
+    <div id="guide-spotlight" class="guide-spotlight" aria-hidden="true" hidden></div>
+    <div id="guide-pointer" class="guide-pointer" data-mascot aria-hidden="true" hidden></div>
     <dialog id="guide-dialog" class="guide" aria-labelledby="guide-title" aria-describedby="guide-text">
       <div class="guide__scene">
         <button type="button" class="close-button" id="guide-skip" aria-label="Пропустить обучение"><span aria-hidden="true"></span></button>
@@ -197,7 +197,11 @@
         <div class="guide__story">
           <span class="guide__step" id="guide-step"></span>
           <h2 id="guide-title" tabindex="-1"></h2>
-          <p id="guide-text"></p>
+          <p id="guide-text" aria-live="polite"></p>
+        </div>
+        <div id="guide-practice" hidden>
+          <ul id="guide-practice-list" class="task-group__rows" aria-label="Тренировка свайпов"></ul>
+          <button type="button" id="guide-practice-delete" class="guide__alternative" hidden>Открыть удаление кнопкой</button>
         </div>
         <div class="guide__actions">
           <button type="button" id="guide-back" class="secondary-button" hidden>Назад</button>
@@ -235,14 +239,13 @@
           </label>
           <button class="task__edit task__body" type="button" aria-label="Изменить задачу" aria-haspopup="dialog">
             <span class="task__line">
-              <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
               <span class="task__title"></span>
             </span>
             <span class="task__metadata" hidden>
               <span class="task__date" hidden></span><span class="task__estimate" hidden></span>
             </span>
           </button>
-          <button class="task__delete" type="button" aria-label="Удалить задачу"><span class="erase-icon" aria-hidden="true"></span></button>
+          <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
         </div>
       </li>
     </template>
@@ -281,6 +284,7 @@
             <span class="mascot__eyes"></span>
             <span class="mascot__cheeks"></span>
             <span class="mascot__smile"></span>
+            <span class="mascot__freckles"></span>
           </span>
         </span>
       </span>
