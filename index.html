@@ -3,43 +3,98 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Личный список задач с сохранением в браузере.">
-    <meta name="theme-color" content="#edf0f7">
-    <title>Дела · Список задач</title>
+    <meta name="description" content="Личный список задач с планированием на неделю и сохранением в браузере.">
+    <meta name="theme-color" content="#e1e6f4">
+    <title>Дела · Личный планировщик</title>
     <link rel="icon" href="./assets/icon.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.mjs"></script>
   </head>
   <body>
     <main class="workspace">
-      <header class="workspace__header">
-        <span class="mark" aria-hidden="true"></span>
-        <h1>Список задач</h1>
+      <header class="topbar">
+        <div class="brand"><span class="mark" aria-hidden="true"></span>Дела</div>
+        <p class="storage-note" id="storage-note"><span aria-hidden="true"></span>Задачи хранятся в этом браузере</p>
       </header>
 
       <div class="workspace__body">
-        <section class="task-panel" aria-label="Список задач">
+        <nav class="status-nav" id="status-nav" aria-label="Состояние задач">
+          <button type="button" class="status-nav__button" data-status="all" aria-pressed="true">
+            <span class="status-icon status-icon--all" aria-hidden="true"></span>
+            <span>Все</span><span class="status-nav__count" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="status-nav__button" data-status="open" aria-pressed="false">
+            <span class="status-icon status-icon--open" aria-hidden="true"></span>
+            <span>В работе</span><span class="status-nav__count" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="status-nav__button" data-status="done" aria-pressed="false">
+            <span class="status-icon status-icon--done" aria-hidden="true"></span>
+            <span>Готово</span><span class="status-nav__count" aria-hidden="true">0</span>
+          </button>
+        </nav>
+
+        <section class="task-panel" aria-labelledby="view-heading">
+          <div class="task-panel__header">
+            <h1 id="view-heading">Все задачи</h1>
+            <div class="search">
+              <label class="visually-hidden" for="task-search">Поиск задач</label>
+              <span class="search__icon" aria-hidden="true"></span>
+              <input id="task-search" type="search" placeholder="Поиск" autocomplete="off">
+            </div>
+          </div>
+
+          <section class="calendar" aria-label="План на неделю">
+            <div class="calendar__header">
+              <h2 id="week-range">Неделя</h2>
+              <div class="calendar__controls">
+                <button type="button" id="clear-day" class="calendar__reset" aria-pressed="true">Все дни</button>
+                <button type="button" id="prev-week" class="week-button" aria-label="Предыдущая неделя"><span aria-hidden="true"></span></button>
+                <button type="button" id="next-week" class="week-button week-button--next" aria-label="Следующая неделя"><span aria-hidden="true"></span></button>
+              </div>
+            </div>
+            <div id="week-days" class="calendar__days" role="group" aria-label="Дни недели"></div>
+          </section>
+
           <form id="task-form" class="composer">
-            <label class="visually-hidden" for="task-title">Новая задача</label>
-            <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" required>
-            <button type="submit" class="composer__submit">
-              <span class="plus-icon" aria-hidden="true"></span>
-              Добавить
-            </button>
+            <div class="composer__row">
+              <label class="visually-hidden" for="task-title">Новая задача</label>
+              <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" required>
+              <button type="submit" class="primary-button">
+                <span class="plus-icon" aria-hidden="true"></span>Добавить
+              </button>
+            </div>
+            <details id="composer-plan" class="composer__plan">
+              <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Дата, время и оценка</span><span class="summary-chevron" aria-hidden="true"></span></summary>
+              <div class="plan-fields">
+                <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
+                <label>Время<input name="time" type="time" disabled></label>
+                <label>Оценка, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+              </div>
+            </details>
           </form>
 
-          <p id="storage-message" class="storage-message" hidden>Браузер не смог сохранить задачи. Новые изменения могут пропасть после перезагрузки.</p>
+          <p id="storage-message" class="storage-message" hidden>Браузер не смог сохранить изменения. Они могут пропасть после перезагрузки.</p>
+
+          <div class="list-heading">
+            <p id="visible-count">0 задач</p>
+            <label class="sort">
+              <span class="visually-hidden">Сортировка задач</span>
+              <select id="task-sort">
+                <option value="newest">Сначала новые</option>
+                <option value="schedule" selected>По дате и времени</option>
+                <option value="duration">По длительности</option>
+              </select>
+            </label>
+          </div>
           <ul id="task-list" class="task-list" role="list" aria-label="Задачи" hidden></ul>
           <div id="task-empty" class="empty">
             <div class="empty__illustration" aria-hidden="true">
               <span class="empty__sheet empty__sheet--back"></span>
-              <span class="empty__sheet empty__sheet--front">
-                <span class="empty__check"></span>
-                <span class="empty__lines"></span>
-              </span>
+              <span class="empty__sheet empty__sheet--front"><span class="empty__check"></span><span class="empty__lines"></span></span>
             </div>
-            <p class="empty__title">Пока нет задач</p>
-            <p class="empty__text">Добавь первую в поле выше.</p>
+            <p class="empty__title" id="empty-title">Пока нет задач</p>
+            <p class="empty__text" id="empty-text">Добавь свою или открой пример.</p>
+            <button type="button" id="show-example" class="empty__action">Открыть пример</button>
           </div>
           <noscript>Включи JavaScript, чтобы добавлять и сохранять задачи.</noscript>
         </section>
@@ -56,22 +111,60 @@
         </aside>
       </div>
 
-      <p class="storage-note" id="storage-note">Задачи сохраняются в этом браузере</p>
       <p id="storage-announcement" role="status" class="visually-hidden"></p>
       <p id="task-announcement" role="status" class="visually-hidden"></p>
     </main>
+
+    <div class="undo" id="undo-toast" hidden>
+      <span class="undo__label">Задача удалена</span>
+      <button type="button" id="undo-delete">Отменить</button>
+      <button type="button" id="undo-close" class="close-button" aria-label="Закрыть уведомление"><span aria-hidden="true"></span></button>
+    </div>
+
+    <dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-heading">
+      <form id="edit-form">
+        <div class="edit-dialog__header">
+          <h2 id="edit-heading">Изменить задачу</h2>
+          <button type="button" id="close-editor" class="close-button" aria-label="Закрыть окно"><span aria-hidden="true"></span></button>
+        </div>
+        <label class="edit-dialog__title">Название<input name="title" type="text" autocomplete="off" required autofocus></label>
+        <div class="plan-fields">
+          <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
+          <label>Время<input name="time" type="time" disabled></label>
+          <label>Оценка, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+        </div>
+        <div class="edit-dialog__footer">
+          <button type="button" id="cancel-editor" class="secondary-button">Отмена</button>
+          <button type="submit" class="primary-button">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
 
     <template id="task-template">
       <li class="task">
         <label class="task__label">
           <input class="task__toggle" type="checkbox">
           <span class="task__check" aria-hidden="true"></span>
-          <span class="task__title"></span>
+          <span class="task__body">
+            <span class="task__title"></span>
+            <span class="task__metadata" hidden>
+              <span class="task__date" hidden></span><span class="task__estimate" hidden></span>
+            </span>
+          </span>
         </label>
-        <button class="task__delete" type="button" aria-label="Удалить задачу">
-          <span class="trash-icon" aria-hidden="true"></span>
-        </button>
+        <div class="task__actions">
+          <button class="task__edit" type="button" aria-label="Изменить задачу"><span class="pencil-icon" aria-hidden="true"></span></button>
+          <button class="task__delete" type="button" aria-label="Удалить задачу"><span class="trash-icon" aria-hidden="true"></span></button>
+        </div>
       </li>
+    </template>
+
+    <template id="day-template">
+      <button type="button" class="calendar-day" aria-pressed="false">
+        <span class="calendar-day__weekday" aria-hidden="true"></span>
+        <span class="calendar-day__number" aria-hidden="true"></span>
+        <span class="calendar-day__dot" aria-hidden="true"></span>
+      </button>
     </template>
   </body>
 </html>

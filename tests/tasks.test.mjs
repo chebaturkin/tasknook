@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addTask, deleteTask, loadTasks, removeSavedTask, saveNewTask, saveTaskDone, setTaskDone,
+  addTask, deleteTask, editTask, loadTasks, removeSavedTask, restoreTask, saveNewTask,
+  saveTaskDetails, saveTaskDone, selectTasks, setTaskDone, STORAGE_PREFIX,
 } from '../tasks.mjs';
 
 function createStorage() {
@@ -47,5 +48,45 @@ test('a fresh load restores the list, completion and deletions', () => {
 
   removeSavedTask(storage, updated[1].id);
   saveTaskDone(storage, updated[1].id, true);
+  assert.deepEqual(loadTasks(storage), []);
+});
+
+test('optional scheduling, editing and undo preserve completion and order', () => {
+  const first = addTask([], 'Первая', { date: '2026-12-03', time: '14:30', estimate: '25' });
+  const tasks = addTask(first, 'Вторая');
+  const id = first[0].id;
+  assert.deepEqual(
+    { date: first[0].date, time: first[0].time, estimate: first[0].estimate },
+    { date: '2026-12-03', time: '14:30', estimate: 25 },
+  );
+  assert.equal(tasks[0].estimate, null);
+  const updated = editTask(setTaskDone(tasks, id, true), id, { title: 'Новый заголовок', time: '09:00' });
+  assert.equal(updated[1].title, 'Новый заголовок');
+  assert.equal(updated[1].time, '');
+  assert.equal(updated[1].done, true);
+  assert.deepEqual(restoreTask(deleteTask(updated, id), updated[1]), updated);
+});
+
+test('combines day, status and text filters and keeps undated tasks last in schedule order', () => {
+  let tasks = addTask([], 'Заметки без даты');
+  tasks = addTask(tasks, 'Разобрать заметки', { date: '2026-12-03', time: '09:30', estimate: 40 });
+  tasks = addTask(tasks, 'Созвон', { date: '2026-12-03', time: '10:00', estimate: 15 });
+  const titles = (options) => selectTasks(tasks, options).map((task) => task.title);
+  assert.deepEqual(titles({ sort: 'schedule' }), ['Разобрать заметки', 'Созвон', 'Заметки без даты']);
+  assert.deepEqual(titles({ sort: 'duration' }), ['Созвон', 'Разобрать заметки', 'Заметки без даты']);
+  assert.deepEqual(titles({ date: '2026-12-03', query: ' ЗАМЕТКИ ' }), ['Разобрать заметки']);
+  tasks = setTaskDone(tasks, tasks[0].id, true);
+  assert.deepEqual(titles({ status: 'done' }), ['Созвон']);
+});
+
+test('loads older tasks and applies saved edits without recreating a deleted task', () => {
+  const storage = createStorage();
+  storage.setItem(`${STORAGE_PREFIX}task:legacy`, JSON.stringify({ title: 'Старая задача', createdAt: 1 }));
+  assert.equal(loadTasks(storage)[0].estimate, null);
+  const updated = editTask(loadTasks(storage), 'legacy', { title: 'Новая задача', date: '2026-12-04' })[0];
+  saveTaskDetails(storage, updated);
+  assert.deepEqual(loadTasks(storage), [updated]);
+  removeSavedTask(storage, 'legacy');
+  saveTaskDetails(storage, updated);
   assert.deepEqual(loadTasks(storage), []);
 });
