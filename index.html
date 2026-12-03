@@ -4,16 +4,20 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Личный список задач с планированием на неделю и сохранением в браузере.">
-    <meta name="theme-color" content="#f7f8f5">
+    <meta name="theme-color" content="#f8f7f3">
     <title>Дела · Личный планировщик</title>
     <link rel="icon" href="./assets/icon.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./illustrations.css">
     <script type="module" src="./app.mjs"></script>
   </head>
   <body>
     <main class="workspace">
       <header class="page-header">
-        <h1 id="view-heading">Задачи</h1>
+        <div class="page-header__title">
+          <span class="page-header__mascot" data-mascot aria-hidden="true"></span>
+          <h1 id="view-heading">Задачи</h1>
+        </div>
         <aside class="progress" aria-labelledby="progress-heading">
           <div class="progress__caption">
             <h2 id="progress-heading">Выполнено</h2>
@@ -35,8 +39,10 @@
             <button type="button" id="next-week" class="week-button week-button--next" aria-label="Следующая неделя"><span aria-hidden="true"></span></button>
           </div>
         </div>
-        <div id="week-days" class="calendar__days" role="group" aria-label="Дни недели">
-          <span id="day-selector" class="calendar__selector" aria-hidden="true"></span>
+        <div id="calendar-viewport" class="calendar__viewport">
+          <div id="week-days" class="calendar__days" role="group" aria-label="Дни календаря">
+            <span id="day-selector" class="calendar__selector" aria-hidden="true"></span>
+          </div>
         </div>
       </section>
 
@@ -57,18 +63,22 @@
           <form id="task-form" class="composer">
             <div class="composer__row">
               <label class="visually-hidden" for="task-title">Новая задача</label>
-              <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" required>
+              <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" required>
               <button type="submit" class="primary-button">
                 <span class="plus-icon" aria-hidden="true"></span>Добавить
               </button>
             </div>
             <details id="composer-plan" class="composer__plan">
-              <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Запланировать</span><span class="summary-chevron" aria-hidden="true"></span></summary>
+              <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Детали задачи</span><span class="summary-chevron" aria-hidden="true"></span></summary>
               <div class="plan-fields">
                 <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
                 <label>Время<input name="time" type="time" disabled></label>
                 <label>Оценка, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
               </div>
+              <fieldset class="icon-field">
+                <legend>Иконка задачи</legend>
+                <div class="icon-options"></div>
+              </fieldset>
             </details>
           </form>
 
@@ -128,6 +138,10 @@
           <label>Время<input name="time" type="time" disabled></label>
           <label>Оценка, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
         </div>
+        <fieldset class="icon-field">
+          <legend>Иконка задачи</legend>
+          <div class="icon-options"></div>
+        </fieldset>
         <div class="edit-dialog__footer">
           <button type="button" id="cancel-editor" class="secondary-button">Отмена</button>
           <button type="submit" class="primary-button">Сохранить</button>
@@ -141,7 +155,7 @@
           <div id="celebration-particles" class="celebration__particles"></div>
           <span class="celebration__ring"></span>
           <span class="celebration__ring celebration__ring--outer"></span>
-          <span class="celebration__badge"><span class="celebration__check"></span></span>
+          <span class="celebration__character" data-mascot></span>
         </div>
         <p id="celebration-count" class="celebration__count"></p>
         <h2 id="celebration-heading">Все задачи выполнены</h2>
@@ -155,7 +169,10 @@
           <input class="task__toggle" type="checkbox">
           <span class="task__check" aria-hidden="true"></span>
           <span class="task__body">
-            <span class="task__title"></span>
+            <span class="task__line">
+              <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
+              <span class="task__title"></span>
+            </span>
             <span class="task__metadata" hidden>
               <span class="task__date" hidden></span><span class="task__estimate" hidden></span>
             </span>
@@ -170,10 +187,28 @@
 
     <template id="day-template">
       <button type="button" class="calendar-day" aria-pressed="false">
-        <span class="calendar-day__weekday" aria-hidden="true"></span>
         <span class="calendar-day__number" aria-hidden="true"></span>
+        <span class="calendar-day__weekday" aria-hidden="true"></span>
         <span class="calendar-day__dot" aria-hidden="true"></span>
       </button>
+    </template>
+
+    <template id="mascot-template">
+      <span class="mascot" aria-hidden="true">
+        <span class="mascot__shadow"></span>
+        <span class="mascot__jump">
+          <span class="mascot__arm mascot__arm--left"></span>
+          <span class="mascot__arm mascot__arm--right"></span>
+          <span class="mascot__foot mascot__foot--left"></span>
+          <span class="mascot__foot mascot__foot--right"></span>
+          <span class="mascot__body">
+            <span class="mascot__fold"></span>
+            <span class="mascot__eyes"></span>
+            <span class="mascot__cheeks"></span>
+            <span class="mascot__smile"></span>
+          </span>
+        </span>
+      </span>
     </template>
   </body>
 </html>

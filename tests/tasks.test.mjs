@@ -90,3 +90,20 @@ test('loads older tasks and applies saved edits without recreating a deleted tas
   saveTaskDetails(storage, updated);
   assert.deepEqual(loadTasks(storage), []);
 });
+
+test('optional task icons survive reload and can be changed or removed', () => {
+  const storage = createStorage();
+  const tasks = addTask([], 'Собрать идеи', { icon: 'spark' });
+  const [task] = tasks;
+  assert.equal(task.icon, 'spark');
+  saveNewTask(storage, task);
+  assert.equal(loadTasks(storage)[0].icon, 'spark');
+
+  const [updated] = editTask(tasks, task.id, { ...task, icon: 'note' });
+  saveTaskDetails(storage, updated);
+  assert.equal(loadTasks(storage)[0].icon, 'note');
+  const [cleared] = editTask(tasks, task.id, { ...task, icon: '' });
+  saveTaskDetails(storage, cleared);
+  assert.equal(loadTasks(storage)[0].icon, '');
+  assert.equal(addTask([], 'Ввести название', { icon: 'unavailable' })[0].icon, '');
+});

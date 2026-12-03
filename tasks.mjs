@@ -1,4 +1,5 @@
 export const STORAGE_PREFIX = 'chebaturkin.todo-list.v1:';
+export const TASK_ICONS = Object.freeze({ note: 'Заметка', spark: 'Идея', cup: 'Пауза', flag: 'Цель' });
 const TASK_PREFIX = `${STORAGE_PREFIX}task:`;
 const DONE_PREFIX = `${STORAGE_PREFIX}done:`;
 const DETAILS_PREFIX = `${STORAGE_PREFIX}details:`;
@@ -76,12 +77,12 @@ export function loadTasks(storage) {
 }
 
 // Each task has its own record. A completion write cannot recreate a deleted task.
-export function saveNewTask(storage, { id, title, createdAt, date, time, estimate }) {
-  storage.setItem(`${TASK_PREFIX}${id}`, JSON.stringify({ title, createdAt, date, time, estimate }));
+export function saveNewTask(storage, { id, title, createdAt, date, time, estimate, icon }) {
+  storage.setItem(`${TASK_PREFIX}${id}`, JSON.stringify({ title, createdAt, date, time, estimate, icon }));
 }
 
-export function saveTaskDetails(storage, { id, title, date, time, estimate }) {
-  storage.setItem(`${DETAILS_PREFIX}${id}`, JSON.stringify({ title, date, time, estimate }));
+export function saveTaskDetails(storage, { id, title, date, time, estimate, icon }) {
+  storage.setItem(`${DETAILS_PREFIX}${id}`, JSON.stringify({ title, date, time, estimate, icon }));
 }
 
 export function saveTaskDone(storage, id, done) {
@@ -108,13 +109,18 @@ function parseRecord(value) {
   }
 }
 
-function normalizePlan({ date, time, estimate }) {
+function normalizePlan({ date, time, estimate, icon }) {
   let day = '';
-  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (typeof date === 'string' && date >= '0001-01-01' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     const iso = new Date(date + 'T12:00:00Z');
     if (Number.isFinite(iso.getTime()) && iso.toISOString().startsWith(date)) day = date;
   }
   const hour = day && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '';
   const minutes = Number(estimate);
-  return { date: day, time: hour, estimate: Number.isSafeInteger(minutes) && minutes > 0 ? minutes : null };
+  return {
+    date: day,
+    time: hour,
+    estimate: Number.isSafeInteger(minutes) && minutes > 0 ? minutes : null,
+    icon: Object.hasOwn(TASK_ICONS, icon) ? icon : '',
+  };
 }

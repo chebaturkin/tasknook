@@ -3,6 +3,8 @@ const dayShort = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' 
 const dayWithYear = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', year: 'numeric' });
 const weekday = new Intl.DateTimeFormat('ru', { weekday: 'short' });
 const year = new Intl.DateTimeFormat('ru', { year: 'numeric' });
+export const FIRST_DATE = '0001-01-01';
+export const LAST_DATE = '9999-12-31';
 
 export function dateKey(date) {
   const values = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
@@ -20,6 +22,13 @@ export function plusDays(date, days) {
   return result;
 }
 
+export function clampCalendarDate(date) {
+  const value = date.getFullYear();
+  if (value < 1) return fromDateKey(FIRST_DATE);
+  if (value > 9999) return fromDateKey(LAST_DATE);
+  return date;
+}
+
 export function startOfWeek(date) {
   return plusDays(date, -((date.getDay() + 6) % 7));
 }
@@ -34,7 +43,8 @@ export function formatWeekday(date) {
 }
 
 export function formatWeek(start) {
-  const end = plusDays(start, 6);
+  const end = clampCalendarDate(plusDays(start, 6));
+  start = clampCalendarDate(start);
   const label = start.getMonth() === end.getMonth()
     ? start.getDate() + '–' + formatDay(end)
     : formatDay(start) + ' – ' + formatDay(end);

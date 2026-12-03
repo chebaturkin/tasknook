@@ -1,10 +1,9 @@
 import {
   addTask, deleteTask, editTask, loadTasks, removeSavedTask, restoreTask, saveNewTask,
-  saveTaskDetails, saveTaskDone, selectTasks, setTaskDone, STORAGE_PREFIX,
+  saveTaskDetails, saveTaskDone, selectTasks, setTaskDone, STORAGE_PREFIX, TASK_ICONS,
 } from './tasks.mjs';
-import {
-  dateKey, formatDay, formatWeek, formatWeekday, fromDateKey, plusDays, startOfWeek,
-} from './calendar.mjs';
+import { dateKey, formatDay, fromDateKey, plusDays } from './calendar.mjs';
+import { createDateRail } from './date-rail.mjs';
 
 const form = document.querySelector('#task-form');
 const input = document.querySelector('#task-title');
@@ -12,7 +11,6 @@ const planner = document.querySelector('#composer-plan');
 const plannerLabel = document.querySelector('#composer-plan-label');
 const list = document.querySelector('#task-list');
 const taskTemplate = document.querySelector('#task-template');
-const dayTemplate = document.querySelector('#day-template');
 const summary = document.querySelector('#task-summary');
 const doneCount = document.querySelector('#task-done');
 const totalCount = document.querySelector('#task-total');
@@ -25,15 +23,11 @@ const announcement = document.querySelector('#task-announcement');
 const storageAnnouncement = document.querySelector('#storage-announcement');
 const storageMessage = document.querySelector('#storage-message');
 const statusNav = document.querySelector('#status-nav');
-const heading = document.querySelector('#view-heading');
 const search = document.querySelector('#task-search');
 const searchToggle = document.querySelector('#search-toggle');
 const searchField = document.querySelector('#search-field');
 const sort = document.querySelector('#task-sort');
 const visibleCount = document.querySelector('#visible-count');
-const weekRange = document.querySelector('#week-range');
-const calendarDays = document.querySelector('#week-days');
-const daySelector = document.querySelector('#day-selector');
 const clearDay = document.querySelector('#clear-day');
 const editDialog = document.querySelector('#edit-dialog');
 const editForm = document.querySelector('#edit-form');
@@ -45,16 +39,37 @@ const celebrationParticles = document.querySelector('#celebration-particles');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const plural = new Intl.PluralRules('ru');
 
-const headings = { all: 'Задачи', open: 'В работе', done: 'Выполнено' };
 const taskWords = { one: 'задача', few: 'задачи', many: 'задач', other: 'задачи' };
 const pendingWrites = [];
 let tasks = [];
 let status = 'all';
 let selectedDate = '';
-let week = startOfWeek(new Date());
 let editingTask = null;
 let deletedTask = null;
 let resultsAnimation;
+let celebrationTimer;
+
+const dateRail = createDateRail({
+  viewport: document.querySelector('#calendar-viewport'),
+  track: document.querySelector('#week-days'),
+  selector: document.querySelector('#day-selector'),
+  template: document.querySelector('#day-template'),
+  title: document.querySelector('#week-range'),
+  previous: document.querySelector('#prev-week'),
+  next: document.querySelector('#next-week'),
+  reducedMotion,
+  countLabel: taskCount,
+  onSelect: (date) => selectDay(date === selectedDate ? '' : date),
+});
+
+for (const event of ['pointerdown', 'keydown', 'input']) {
+  document.addEventListener(event, () => clearTimeout(celebrationTimer), { capture: true });
+}
+
+for (const mount of document.querySelectorAll('[data-mascot]')) {
+  mount.append(document.querySelector('#mascot-template').content.cloneNode(true));
+}
+for (const options of document.querySelectorAll('.icon-options')) buildIconOptions(options);
 
 refreshFromStorage();
 renderView();
@@ -68,6 +83,13 @@ if (demoUrl.searchParams.get('example') === '1') {
 
 window.addEventListener('storage', (event) => {
   if (event.key === null || event.key.startsWith(STORAGE_PREFIX)) refreshFromStorage();
+});
+
+input.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+
+  event.preventDefault();
+  form.requestSubmit();
 });
 
 form.addEventListener('submit', (event) => {
@@ -85,7 +107,7 @@ form.addEventListener('submit', (event) => {
   updateTasks(next, (storage) => saveNewTask(storage, task));
   makeVisible(task);
   form.reset();
-  form.elements.date.value = selectedDate;
+  writePlanDate(form, selectedDate);
   updatePlanFields(form);
   planner.open = false;
   renderView({ entering: [task.id] });
@@ -118,16 +140,7 @@ search.addEventListener('keydown', (event) => {
 });
 sort.addEventListener('change', () => renderResults({ animate: true }));
 
-calendarDays.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-date]');
-  if (!button) return;
-
-  selectDay(selectedDate === button.dataset.date ? '' : button.dataset.date);
-});
-
 clearDay.addEventListener('click', () => selectDay(''));
-document.querySelector('#prev-week').addEventListener('click', () => shiftWeek(-7));
-document.querySelector('#next-week').addEventListener('click', () => shiftWeek(7));
 exampleButton.addEventListener('click', () => {
   loadExample();
   input.focus();
@@ -143,16 +156,33 @@ list.addEventListener('change', (event) => {
   const row = findRow(id);
   if (!row) return;
 
+  clearTimeout(celebrationTimer);
   row.querySelector('.task__toggle').checked = checked;
   const newlyCompleted = checked && tasks.some((task) => !task.done);
   const next = setTaskDone(tasks, id, checked);
+  const icon = checked && !reducedMotion.matches ? playCheckedFeedback(row) : false;
+  if (!checked) row.classList.remove('task--just-done');
   updateTasks(next, (storage) => saveTaskDone(storage, id, checked));
   if (status !== 'all') {
     focusNeighbor(row, '.task__toggle');
-    removeRow(row);
+    if (icon) {
+      row.inert = true;
+      setTimeout(() => { if (row.isConnected) removeRow(row); }, 255);
+    } else {
+      removeRow(row);
+    }
   }
   updateOverview();
-  if (newlyCompleted && next.every((task) => task.done)) showCelebration(next.length);
+  if (newlyCompleted && next.every((task) => task.done)) {
+    if (reducedMotion.matches) showCelebration(next.length);
+    else {
+      celebrationTimer = setTimeout(() => {
+        if (tasks.length === next.length && tasks.every((task) => task.done) && !editDialog.open) {
+          showCelebration(tasks.length);
+        }
+      }, icon ? 465 : 180);
+    }
+  }
 });
 
 list.addEventListener('click', (event) => {
@@ -238,40 +268,29 @@ editDialog.addEventListener('close', () => {
 function selectDay(key) {
   setSelectedDate(key);
   renderView({ animate: true });
+  if (key) dateRail.showDay(key);
 }
 
 function setSelectedDate(key) {
   const draft = readPlan(form);
-  const hasDraft = input.value.trim() || draft.date !== selectedDate || draft.time || draft.estimate;
+  const hasDraft = input.value.trim() || draft.date !== selectedDate || draft.time || draft.estimate || draft.icon;
   selectedDate = key;
   if (hasDraft) return;
 
-  form.elements.date.value = key;
+  writePlanDate(form, key);
   updatePlanFields(form);
-}
-
-function shiftWeek(days) {
-  week = plusDays(week, days);
-  if (selectedDate) selectDay(dateKey(plusDays(fromDateKey(selectedDate), days)));
-  else renderCalendar();
-
-  if (!reducedMotion.matches) {
-    calendarDays.animate([{ opacity: 0.6, translate: (Math.sign(days) * 7) + 'px' }, { opacity: 1, translate: '0px' }],
-      { duration: 200, easing: 'ease-out' });
-  }
 }
 
 function makeVisible(task) {
   if ((status === 'done' && !task.done) || (status === 'open' && task.done)) status = 'all';
   if (selectedDate && task.date !== selectedDate) {
     setSelectedDate(task.date);
-    if (selectedDate) week = startOfWeek(fromDateKey(selectedDate));
+    if (selectedDate) dateRail.showDay(selectedDate);
   }
   if (!selectTasks([task], { query: search.value }).length) search.value = '';
 }
 
 function renderView(options) {
-  heading.textContent = headings[status];
   renderResults(options);
   updateOverview();
 }
@@ -330,11 +349,15 @@ function buildRow(task) {
   row.dataset.id = task.id;
   row.querySelector('.task__toggle').checked = task.done;
   row.querySelector('.task__title').textContent = task.title;
+  const icon = row.querySelector('.task__icon');
+  icon.hidden = !task.icon;
+  if (task.icon) icon.dataset.icon = task.icon;
 
   const date = row.querySelector('.task__date');
   const estimate = row.querySelector('.task__estimate');
-  date.hidden = !task.date;
-  if (task.date) date.textContent = [formatDay(fromDateKey(task.date), true), task.time].filter(Boolean).join(' · ');
+  const day = task.date && task.date !== selectedDate ? formatDay(fromDateKey(task.date), true) : '';
+  date.textContent = [day, task.time].filter(Boolean).join(' · ');
+  date.hidden = !date.textContent;
   estimate.hidden = task.estimate === null;
   if (task.estimate !== null) estimate.textContent = '≈ ' + task.estimate + ' мин';
   row.querySelector('.task__metadata').hidden = date.hidden && estimate.hidden;
@@ -348,33 +371,8 @@ function renderCalendar() {
   for (const task of tasks) {
     if (task.date) planned.set(task.date, (planned.get(task.date) ?? 0) + 1);
   }
-  const today = dateKey(new Date());
-  weekRange.textContent = formatWeek(week);
   clearDay.setAttribute('aria-pressed', String(!selectedDate));
-
-  if (!calendarDays.querySelector('.calendar-day')) {
-    calendarDays.append(...Array.from({ length: 7 }, () => dayTemplate.content.firstElementChild.cloneNode(true)));
-  }
-
-  let selectedIndex = -1;
-  calendarDays.querySelectorAll('.calendar-day').forEach((button, index) => {
-    const date = plusDays(week, index);
-    const key = dateKey(date);
-    const count = planned.get(key) ?? 0;
-    if (key === selectedDate) selectedIndex = index;
-
-    button.dataset.date = key;
-    button.classList.toggle('has-tasks', count > 0);
-    button.setAttribute('aria-pressed', String(key === selectedDate));
-    button.setAttribute('aria-label', formatDay(date) + ', ' + taskCount(count));
-    if (key === today) button.setAttribute('aria-current', 'date');
-    else button.removeAttribute('aria-current');
-    button.querySelector('.calendar-day__weekday').textContent = formatWeekday(date);
-    button.querySelector('.calendar-day__number').textContent = date.getDate();
-  });
-
-  if (selectedIndex >= 0) daySelector.style.setProperty('--day-index', selectedIndex);
-  daySelector.classList.toggle('is-visible', selectedIndex >= 0);
+  dateRail.update(selectedDate, planned);
 }
 
 function updateOverview() {
@@ -425,9 +423,10 @@ function openEditor(task) {
   editingTask = task;
   editForm.elements.title.value = task.title;
   editForm.elements.title.setCustomValidity('');
-  editForm.elements.date.value = task.date;
+  writePlanDate(editForm, task.date);
   editForm.elements.time.value = task.time;
   editForm.elements.estimate.value = task.estimate ?? '';
+  editForm.elements.icon.value = task.icon;
   updatePlanFields(editForm);
   editDialog.showModal();
   editForm.elements.title.select();
@@ -438,11 +437,26 @@ function readPlan(editor) {
     date: editor.elements.date.value,
     time: editor.elements.time.value,
     estimate: editor.elements.estimate.value,
+    icon: editor.elements.icon.value,
   };
 }
 
+function writePlanDate(editor, date) {
+  const field = editor.elements.date;
+  if (field.value === date) return;
+  if (date) {
+    field.value = date;
+    return;
+  }
+
+  // Clearing a previously populated date can leave WebKit's segmented field invalid.
+  const empty = document.createElement('input');
+  for (const { name, value } of field.attributes) empty.setAttribute(name, value);
+  field.replaceWith(empty);
+}
+
 function updatePlanFields(editor) {
-  const { date, time, estimate } = readPlan(editor);
+  const { date, time, estimate, icon } = readPlan(editor);
   editor.elements.time.disabled = !date;
   if (!date) editor.elements.time.value = '';
   if (editor !== form) return;
@@ -453,7 +467,41 @@ function updatePlanFields(editor) {
     if (time) pieces.push(time);
   }
   if (estimate) pieces.push('≈ ' + estimate + ' мин');
-  plannerLabel.textContent = pieces.length ? pieces.join(' · ') : 'Запланировать';
+  if (icon) pieces.push(TASK_ICONS[icon]);
+  plannerLabel.textContent = pieces.length ? pieces.join(' · ') : 'Детали задачи';
+}
+
+function buildIconOptions(options) {
+  for (const [value, name] of [['', 'Без иконки'], ...Object.entries(TASK_ICONS)]) {
+    const option = document.createElement('label');
+    const radio = document.createElement('input');
+    const box = document.createElement('span');
+    const glyph = document.createElement('span');
+    const label = document.createElement('span');
+
+    option.className = 'icon-option';
+    option.title = name;
+    radio.type = 'radio';
+    radio.name = 'icon';
+    radio.value = value;
+    radio.defaultChecked = value === '';
+    box.className = 'icon-option__box';
+    box.setAttribute('aria-hidden', 'true');
+    glyph.className = 'task-glyph';
+    glyph.dataset.icon = value || 'none';
+    box.append(glyph);
+    label.className = 'visually-hidden';
+    label.textContent = name;
+    option.append(radio, box, label);
+    options.append(option);
+  }
+}
+
+function playCheckedFeedback(row) {
+  row.classList.remove('task--just-done');
+  void row.offsetWidth;
+  row.classList.add('task--just-done');
+  return !row.querySelector('.task__icon').hidden;
 }
 
 function hideUndo() {
@@ -537,6 +585,7 @@ function showStorageError() {
 }
 
 function showCelebration(count) {
+  if (celebration.open) return;
   celebrationCount.textContent = count + ' из ' + count;
   if (!reducedMotion.matches) {
     const spread = Math.min(window.innerWidth, window.innerHeight);
@@ -560,10 +609,10 @@ function loadExample() {
   if (tasks.length) return;
   const today = new Date();
   const examples = [
-    { title: 'Проверить мобильную версию', date: dateKey(today), time: '10:30', estimate: 25 },
-    { title: 'Разобрать заметки после встречи', date: dateKey(today), time: '13:15', estimate: 30 },
+    { title: 'Проверить мобильную версию', date: dateKey(today), time: '10:30', estimate: 25, icon: 'flag' },
+    { title: 'Разобрать заметки после встречи', date: dateKey(today), time: '13:15', estimate: 30, icon: 'note' },
     { title: 'Отправить макет на согласование', date: dateKey(plusDays(today, 1)), time: '11:00', estimate: 20 },
-    { title: 'Собрать вопросы к созвону', estimate: 15 },
+    { title: 'Собрать вопросы к созвону', estimate: 15, icon: 'spark' },
   ];
   let next = examples.reduce((entries, { title, ...plan }) => addTask(entries, title, plan), []);
   next = setTaskDone(next, next.at(-1).id, true);
