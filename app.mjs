@@ -5,7 +5,9 @@ import {
 import { dateKey, formatDay, fromDateKey, plusDays } from './calendar.mjs';
 import { createDateRail } from './date-rail.mjs';
 import { createGuide } from './guide.mjs';
-import { bindTaskGestures } from './task-gestures.mjs';
+import { createTaskMenu } from './task-menu.mjs';
+import { createPlanPickers } from './planner-pickers.mjs';
+import { animatePanelEntry, createDetailsDisclosure, createPanelDisclosure } from './disclosures.mjs';
 import { initTelegram } from './telegram.mjs';
 
 const form = document.querySelector('#task-form');
@@ -68,6 +70,7 @@ let resultsResize;
 let headerMotion;
 let celebrationTimer;
 let handledInvalid = false;
+let editorEntry;
 
 const dateRail = createDateRail({
   viewport: document.querySelector('#calendar-viewport'),
@@ -90,14 +93,25 @@ for (const mount of document.querySelectorAll('[data-mascot]')) {
   mount.append(document.querySelector('#mascot-template').content.cloneNode(true));
 }
 for (const options of document.querySelectorAll('.icon-options')) buildIconOptions(options);
-const gestures = bindTaskGestures(list);
+const plannerDisclosure = createDetailsDisclosure(planner, { reducedMotion });
+const filterDisclosure = createPanelDisclosure(listOptions, { reducedMotion, trigger: listOptionsToggle });
+const pickers = createPlanPickers({ reducedMotion });
+const taskMenu = createTaskMenu({
+  dialog: document.querySelector('#task-actions'),
+  onAction: handleTaskAction,
+  onOpen: () => telegram.acknowledge(),
+  isAvailable: (row) => row.dataset.practiceTask !== 'locked',
+});
 const guide = createGuide({
   reducedMotion,
+  plannerDisclosure,
+  taskMenu,
   showPreview: () => showCelebration(0, true),
   getSelectedDate: () => selectedDate,
   restoreDate: (date) => { if (selectedDate !== date) selectDay(date); },
 });
 
+updatePlanFields(form);
 refreshFromStorage();
 renderView();
 const telegram = initTelegram();
@@ -138,7 +152,7 @@ form.addEventListener('submit', (event) => {
   form.reset();
   writePlanDate(form, selectedDate);
   updatePlanFields(form);
-  planner.open = false;
+  plannerDisclosure.setOpen(false);
   renderView({ entering: [task.id] });
   input.focus();
   announcement.textContent = 'Задача «' + task.title + '» добавлена.';
@@ -178,7 +192,7 @@ statusNav.addEventListener('click', (event) => {
 });
 
 search.addEventListener('input', () => renderResults());
-listOptionsToggle.addEventListener('click', () => setListOptionsOpen(listOptions.hidden));
+listOptionsToggle.addEventListener('click', () => setListOptionsOpen(!filterDisclosure.isOpen));
 listOptions.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   event.preventDefault();
@@ -248,19 +262,24 @@ list.addEventListener('change', (event) => {
   }
 });
 
-list.addEventListener('click', (event) => {
-  const button = event.target.closest('.task__swipe-delete, .task__edit');
-  if (!button) return;
-
-  const id = button.closest('.task').dataset.id;
-  if (!button.classList.contains('task__edit')) {
+function handleTaskAction(action, row) {
+  if (row.hasAttribute('data-practice-task')) {
+    guide.handlePracticeAction(action);
+    return;
+  }
+  if (action === 'toggle') {
+    row.querySelector('.task__toggle').click();
+    return;
+  }
+  const id = row.dataset.id;
+  if (action === 'delete') {
     removeTask(id);
     return;
   }
   refreshFromStorage();
   const task = tasks.find((item) => item.id === id);
   if (task && findRow(id)) openEditor(task);
-});
+}
 
 function removeTask(id) {
   refreshFromStorage();
@@ -269,7 +288,7 @@ function removeTask(id) {
 
   const row = findRow(id);
   if (row) focusNeighbor(row, '.task__edit');
-  gestures.closeDelete();
+  if (taskMenu.row && list.contains(taskMenu.row)) taskMenu.close(false);
   updateTasks(deleteTask(tasks, id), (storage) => removeSavedTask(storage, id));
   if (row) removeRow(row);
   else updateListVisibility();
@@ -382,7 +401,7 @@ function renderView(options) {
 }
 
 function setListOptionsOpen(open) {
-  listOptions.hidden = !open;
+  filterDisclosure.setOpen(open);
   listOptionsToggle.setAttribute('aria-expanded', String(open));
 }
 
@@ -419,9 +438,10 @@ function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
   resultsAnimation?.cancel();
   resultsResize?.cancel();
   const focused = document.activeElement;
-  const focusedRow = focused?.closest('.task');
+  const menuFocused = focused?.closest('#task-actions');
+  const focusedRow = menuFocused ? taskMenu.row : focused?.closest('.task');
   const visible = currentResults();
-  gestures.closeDelete();
+  if (taskMenu.row && list.contains(taskMenu.row)) taskMenu.close(false);
 
   if (selectedDate) {
     const rows = document.createElement('ul');
@@ -439,10 +459,9 @@ function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
   updateListVisibility();
 
   if (focusedRow) {
-    const control = focused.matches('.task__swipe-delete') ? '.task__edit' :
-      ['.task__toggle', '.task__edit'].find((name) => focused.matches(name));
+    const control = menuFocused || focused.matches('.task__edit') ? '.task__edit' : '.task__toggle';
     const row = findRow(focusedRow.dataset.id);
-    (row && control ? row.querySelector(control) : input).focus();
+    (row?.querySelector(control) ?? listOptionsToggle).focus({ preventScroll: true });
   }
 
   if (animate && !reducedMotion.matches) {
@@ -520,7 +539,7 @@ function buildRow(task) {
   const icon = row.querySelector('.task__icon');
   icon.hidden = !task.icon;
   if (task.icon) icon.dataset.icon = task.icon;
-  row.querySelector('.task__more').hidden = Boolean(task.icon);
+
 
   const date = row.querySelector('.task__date');
   const estimate = row.querySelector('.task__estimate');
@@ -531,13 +550,12 @@ function buildRow(task) {
   const metadata = row.querySelector('.task__metadata');
   const edit = row.querySelector('.task__edit');
   metadata.hidden = date.hidden && estimate.hidden;
-  edit.setAttribute('aria-label', 'Изменить задачу «' + task.title + '»');
+  edit.setAttribute('aria-label', 'Действия с задачей «' + task.title + '»');
   if (!metadata.hidden) {
     metadata.id = 'task-meta-' + task.id;
     edit.setAttribute('aria-describedby', metadata.id);
     checkbox.setAttribute('aria-describedby', metadata.id);
   }
-  row.querySelector('.task__swipe-delete').setAttribute('aria-label', 'Удалить задачу «' + task.title + '»');
   return row;
 }
 
@@ -632,19 +650,24 @@ function openEditor(task) {
   editForm.elements.estimate.value = task.estimate ?? '';
   editForm.elements.icon.value = task.icon;
   editForm.elements.notes.value = task.notes;
-  selectEditorTab(0);
+  selectEditorTab(0, { animate: false });
   updatePlanFields(editForm);
   editDialog.showModal();
   document.querySelector('#edit-heading').focus({ preventScroll: true });
 }
 
-function selectEditorTab(selected) {
+function selectEditorTab(selected, { animate = true } = {}) {
+  const changed = editPlan.hidden === (selected === 1);
   for (const [index, tab] of editorTabs.entries()) {
     tab.setAttribute('aria-selected', String(index === selected));
     tab.tabIndex = index === selected ? 0 : -1;
   }
   editContent.hidden = selected !== 0;
   editPlan.hidden = selected !== 1;
+  if (animate && changed) {
+    editorEntry?.cancel();
+    editorEntry = animatePanelEntry(selected === 0 ? editContent : editPlan, reducedMotion);
+  }
 }
 
 function readPlan(editor) {
@@ -658,23 +681,14 @@ function readPlan(editor) {
 }
 
 function writePlanDate(editor, date) {
-  const field = editor.elements.date;
-  if (field.value === date) return;
-  if (date) {
-    field.value = date;
-    return;
-  }
-
-  // Clearing a previously populated date can leave WebKit's segmented field invalid.
-  const empty = document.createElement('input');
-  for (const { name, value } of field.attributes) empty.setAttribute(name, value);
-  field.replaceWith(empty);
+  editor.elements.date.value = date;
 }
 
 function updatePlanFields(editor) {
   const { date, estimate, icon } = readPlan(editor);
   editor.elements.time.disabled = !date;
   if (!date) editor.elements.time.value = '';
+  pickers.sync(editor);
   if (editor !== editForm) return;
 
   const hasPlan = Boolean(date || estimate || icon);
@@ -727,7 +741,7 @@ function focusNeighbor(row, control) {
   const activeRows = Array.from(list.querySelectorAll('.task:not([inert])'));
   const index = activeRows.indexOf(row);
   const neighbor = activeRows[index + 1] ?? activeRows[index - 1];
-  (neighbor?.querySelector(control) ?? input).focus();
+  (neighbor?.querySelector(control) ?? listOptionsToggle).focus({ preventScroll: true });
 }
 
 function findRow(id) {

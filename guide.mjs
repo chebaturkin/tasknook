@@ -1,6 +1,6 @@
-import { bindTaskGestures } from './task-gestures.mjs';
+import { createPanelDisclosure } from './disclosures.mjs';
 
-export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v4';
+export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v5';
 
 const steps = [
   {
@@ -21,13 +21,13 @@ const steps = [
   },
   {
     title: 'Поставь галочку',
-    text: 'Смахни строку вправо. В списке можно и нажать на название.',
-    action: 'Галочка на месте. Детали задачи открываются справа.',
+    text: 'Нажми на название или галочку в учебной строке.',
+    action: 'Галочка на месте. Как раз вовремя для кактуса.',
   },
   {
-    title: 'Убери задачу',
-    text: 'Смахни влево и нажми корзину. В списке есть «Отменить».',
-    action: 'Корзина справилась.',
+    title: 'Действия по нажатию',
+    text: 'Удержи строку или нажми «…» справа. Выбери «Удалить».',
+    action: 'Учебное дело закрыто. В своём списке удаление можно отменить.',
   },
 ];
 
@@ -42,7 +42,7 @@ const lastLines = [
   'Последнюю галочку берегу.',
 ];
 
-export function createGuide({ reducedMotion, showPreview, getSelectedDate, restoreDate }) {
+export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPreview, getSelectedDate, restoreDate }) {
   const root = document.documentElement;
   const sceneDuration = parseFloat(getComputedStyle(root).getPropertyValue('--motion-scene')) || 640;
   const workspace = document.querySelector('.workspace');
@@ -58,21 +58,15 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   const pointer = document.querySelector('#guide-pointer');
   const practice = document.querySelector('#guide-practice');
   const practiceList = document.querySelector('#guide-practice-list');
-  const alternative = document.querySelector('#guide-practice-delete');
   const plan = document.querySelector('#composer-plan');
   const calendar = document.querySelector('#week-days');
   const practiceRow = document.querySelector('#task-template').content.firstElementChild.cloneNode(true);
   const practiceCheck = practiceRow.querySelector('.task__toggle');
-  const practiceDelete = practiceRow.querySelector('.task__swipe-delete');
   practiceRow.querySelector('.task__title').textContent = 'Полить кактус';
-  practiceRow.querySelector('.task__edit').hidden = true;
+  const practiceButton = practiceRow.querySelector('.task__edit');
+  practiceButton.setAttribute('aria-label', 'Действия с учебной задачей');
   practiceCheck.setAttribute('aria-label', 'Отметить учебную задачу');
-  practiceDelete.setAttribute('aria-label', 'Удалить учебную задачу');
   practiceList.append(practiceRow);
-  const practiceGestures = bindTaskGestures(practiceList, {
-    allowMouse: true,
-    canRevealDelete: () => step === 4,
-  });
   const title = document.querySelector('#guide-title');
   const text = document.querySelector('#guide-text');
   const indicator = document.querySelector('#guide-step');
@@ -81,6 +75,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   const replay = document.querySelector('#replay');
   const replayToggle = document.querySelector('#replay-toggle');
   const replayOptions = document.querySelector('#replay-options');
+  const replayDisclosure = createPanelDisclosure(replayOptions, { reducedMotion, trigger: replayToggle });
   const stage = document.querySelector('#mascot-stage');
   const hostMascot = stage.querySelector('.page-header__mascot');
   const pose = stage.querySelector('.mascot__jump');
@@ -107,6 +102,8 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   let mascotMotion;
   let expressionMotion;
   let lessonHop;
+  let pointerRide;
+  let pointerTarget;
   let greetingActor;
   let greetingTimer;
   let greetedAt = 0;
@@ -131,16 +128,18 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   }
 
   function start(replaying = false) {
-    if (document.querySelector('#edit-dialog[open], #celebration[open]')) return;
+    if (document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) return;
     if (!replaying && (hasSeen() || document.activeElement?.matches('input, textarea, select'))) return;
     clearTimeout(entranceTimer);
     docking?.cancel();
     lessonHop?.cancel();
+    pointerRide?.cancel();
+    pointerTarget = null;
     clearGreeting();
     clearLine();
     returnFocus = replaying ? replayToggle : document.activeElement;
     previousDate = getSelectedDate();
-    previousPlanOpen = plan.open;
+    previousPlanOpen = plannerDisclosure.isOpen;
     attemptedPlan = false;
     attemptedDate = false;
     practiceCheck.checked = false;
@@ -245,24 +244,24 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     text.textContent = current.text;
     back.hidden = step <= 1;
     practice.hidden = step < 3;
-    alternative.hidden = step !== 4;
     next.textContent = step === 0 ? 'Покажи' : step === steps.length - 1 ? 'Начать' : 'Дальше';
     ready = step === 0;
     next.disabled = !ready;
-    if (step === 1 && plan.open) {
+    if (step === 1 && plannerDisclosure.isOpen) {
       attemptedPlan = true;
-      plan.open = false;
+      plannerDisclosure.setOpen(false, { animate: false });
     }
     if (step === 2 && getSelectedDate()) {
       attemptedDate = true;
       restoreDate('');
     }
-    if (step === 3) practiceCheck.checked = false;
-    if (step === 4) {
-      practiceCheck.checked = true;
+    practiceRow.dataset.practiceTask = step === 4 ? 'ready' : 'locked';
+    practiceButton.hidden = step !== 4;
+    if (step === 3 || step === 4) {
+      practiceCheck.checked = step === 4;
       practiceRow.hidden = false;
     }
-    practiceGestures.closeDelete();
+    if (taskMenu.row === practiceRow) taskMenu.close(false);
 
     if (step && takeFocus) title.focus({ preventScroll: true });
     if (highlighted && takeFocus) {
@@ -311,14 +310,31 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
       }
     }
     const { x, y } = highlighted ? anchorMascot(rect) : actionMascotAnchor();
+    const before = !pointer.hidden && pointerTarget !== target && !reducedMotion.matches ?
+      pointer.getBoundingClientRect() : null;
+    pointerTarget = target;
     pointer.hidden = false;
     pointer.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
     pointer.classList.toggle('guide-pointer--pushed', ready);
+    if (before) {
+      pointerRide?.cancel();
+      const dx = before.left - x;
+      const dy = before.top - y;
+      if (Math.hypot(dx, dy) < 10) return;
+      pointerRide = pointer.animate([
+        { translate: dx + 'px ' + dy + 'px' },
+        { translate: dx * 0.48 + 'px ' + (dy * 0.48 - 12) + 'px', offset: 0.53 },
+        { translate: '0px 0px' },
+      ], { duration: 380, easing: 'cubic-bezier(.27,.69,.36,1)' });
+    }
   }
 
   window.addEventListener('scroll', scheduleSpotlight, { passive: true });
   window.addEventListener('resize', scheduleSpotlight);
   window.visualViewport?.addEventListener('resize', scheduleSpotlight);
+  const spotlightObserver = new ResizeObserver(scheduleSpotlight);
+  spotlightObserver.observe(plan);
+  spotlightObserver.observe(dialog);
 
   title.addEventListener('keydown', (event) => {
     if (event.key !== 'Tab' || event.shiftKey || ready || !highlighted) return;
@@ -352,18 +368,18 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     practiceRow.classList.add('task--just-done');
     allowNext();
   });
-  alternative.addEventListener('click', () => {
-    practiceGestures.showDelete(practiceRow);
-    practiceDelete.focus({ preventScroll: true });
-  });
-  practiceDelete.addEventListener('click', () => {
+  function handlePracticeAction(action) {
     if (step !== 4) return;
-    practiceGestures.closeDelete();
+    if (action === 'toggle') {
+      practiceCheck.click();
+      return;
+    }
+    if (action !== 'delete') return;
     practiceRow.hidden = true;
-    alternative.hidden = true;
+    practice.hidden = true;
     allowNext();
     next.focus({ preventScroll: true });
-  });
+  }
 
   next.addEventListener('click', () => {
     if (!ready) return;
@@ -372,7 +388,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     } else if (step === steps.length - 1) {
       dialog.close();
     } else {
-      if (step === 1 && attemptedPlan) plan.open = previousPlanOpen;
+      if (step === 1 && attemptedPlan) plannerDisclosure.setOpen(previousPlanOpen, { animate: false });
       step += 1;
       renderStep();
     }
@@ -389,6 +405,8 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     markSeen();
     docking?.cancel();
     lessonHop?.cancel();
+    pointerRide?.cancel();
+    pointerTarget = null;
     clearGreeting();
     docking = null;
     delete dialog.dataset.mode;
@@ -398,14 +416,15 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     setGuideRegion(null);
     undoToast.inert = false;
     practiceRow.classList.remove('task--just-done');
-    if (attemptedPlan) plan.open = previousPlanOpen;
+    if (taskMenu.row === practiceRow) taskMenu.close(false);
+    if (attemptedPlan) plannerDisclosure.setOpen(previousPlanOpen, { animate: false });
     if (attemptedDate) restoreDate(previousDate);
     highlighted?.classList.remove('guide-target');
     highlighted = null;
     document.body.classList.remove('guide-open');
     if (interruptedIntro) revealWorkspace();
 
-    if (!returnFocus || document.querySelector('#edit-dialog[open], #celebration[open]')) return;
+    if (!returnFocus || document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) return;
     const active = document.activeElement;
     if (active !== document.body && !dialog.contains(active) && isOnScreen(active)) return;
 
@@ -425,18 +444,18 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     return bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight;
   }
 
-  function setReplayOpen(open) {
-    replayOptions.hidden = !open;
+  function setReplayOpen(open, animate = true) {
+    replayDisclosure.setOpen(open, { animate });
     replayToggle.setAttribute('aria-expanded', String(open));
   }
 
-  replayToggle.addEventListener('click', () => setReplayOpen(replayOptions.hidden));
+  replayToggle.addEventListener('click', () => setReplayOpen(!replayDisclosure.isOpen));
   document.querySelector('#replay-guide').addEventListener('click', () => {
-    setReplayOpen(false);
+    setReplayOpen(false, false);
     start(true);
   });
   document.querySelector('#replay-finale').addEventListener('click', () => {
-    setReplayOpen(false);
+    setReplayOpen(false, false);
     replayToggle.focus({ preventScroll: true });
     if (dialog.open) {
       returnFocus = null;
@@ -450,12 +469,12 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (!replayOptions.hidden) {
+    if (replayDisclosure.isOpen) {
       setReplayOpen(false);
       replayToggle.focus();
       return;
     }
-    if (dialog.open && !document.querySelector('#edit-dialog[open], #celebration[open]')) dialog.close();
+    if (dialog.open && !document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) dialog.close();
   });
 
   function clearLine() {
@@ -578,5 +597,5 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
 
   root.classList.remove('intro-pending');
   start();
-  return { reactToAdd, reactToCheck, reactToReopen, reactToUndo };
+  return { reactToAdd, reactToCheck, reactToReopen, reactToUndo, handlePracticeAction };
 }

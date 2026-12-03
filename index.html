@@ -8,7 +8,7 @@
     <title>Твой Задачник</title>
     <script>
       try {
-        if (!localStorage.getItem('chebaturkin.todo-list.guide.v4')) {
+        if (!localStorage.getItem('chebaturkin.todo-list.guide.v5')) {
           document.documentElement.classList.add('intro-pending');
           setTimeout(() => document.documentElement.classList.remove('intro-pending'), 1350);
         }
@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="./styles.css">
     <link rel="stylesheet" href="./illustrations.css">
     <link rel="stylesheet" href="./interaction.css">
+    <link rel="stylesheet" href="./pickers.css">
     <link rel="stylesheet" href="./telegram.css">
     <script type="module" src="./app.mjs"></script>
   </head>
@@ -55,15 +56,25 @@
         </div>
         <details id="composer-plan" class="composer__plan">
           <summary><span class="clock-icon" aria-hidden="true"></span><span id="composer-plan-label">Запланировать</span><span class="summary-chevron" aria-hidden="true"></span></summary>
-          <div class="plan-fields">
-            <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
-            <label>Время<input name="time" type="time" disabled></label>
-            <label>Длительность, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+          <div class="composer__content">
+            <div class="plan-fields">
+              <div class="plan-field">
+                <span>Дата</span>
+                <input name="date" type="hidden">
+                <button type="button" data-plan-picker="date" aria-haspopup="dialog"><span data-picker-value>Выбрать</span></button>
+              </div>
+              <div class="plan-field">
+                <span>Время</span>
+                <input name="time" type="hidden" disabled>
+                <button type="button" data-plan-picker="time" aria-haspopup="dialog" disabled><span data-picker-value>Выбрать</span></button>
+              </div>
+              <label>Длительность, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+            </div>
+            <fieldset class="icon-field">
+              <legend>Иконка задачи</legend>
+              <div class="icon-options"></div>
+            </fieldset>
           </div>
-          <fieldset class="icon-field">
-            <legend>Иконка задачи</legend>
-            <div class="icon-options"></div>
-          </fieldset>
         </details>
       </form>
 
@@ -173,8 +184,16 @@
         </div>
         <div id="edit-plan" class="editor-panel" role="tabpanel" aria-labelledby="edit-plan-tab" hidden>
           <div class="plan-fields">
-            <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
-            <label>Время<input name="time" type="time" disabled></label>
+            <div class="plan-field">
+              <span>Дата</span>
+              <input name="date" type="hidden">
+              <button type="button" data-plan-picker="date" aria-haspopup="dialog"><span data-picker-value>Выбрать</span></button>
+            </div>
+            <div class="plan-field">
+              <span>Время</span>
+              <input name="time" type="hidden" disabled>
+              <button type="button" data-plan-picker="time" aria-haspopup="dialog" disabled><span data-picker-value>Выбрать</span></button>
+            </div>
             <label>Длительность, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
           </div>
           <fieldset class="icon-field">
@@ -184,11 +203,25 @@
         </div>
         <p id="edit-message" class="edit-dialog__message" role="status"></p>
         <div class="edit-dialog__footer">
-          <button type="button" id="delete-editor" class="edit-dialog__delete" aria-label="Удалить задачу"><span class="swipe-erase" aria-hidden="true"></span></button>
+          <button type="button" id="delete-editor" class="edit-dialog__delete" aria-label="Удалить задачу"><span class="trash-icon" aria-hidden="true"></span></button>
           <button type="button" id="cancel-editor" class="secondary-button">Отмена</button>
           <button type="submit" class="primary-button">Сохранить</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="task-actions" class="task-menu" aria-label="Действия с задачей">
+      <div id="task-actions-list" class="task-menu__items" role="menu" aria-label="Действия с задачей">
+        <button type="button" data-task-action="toggle" role="menuitem" tabindex="-1">
+          <span class="task-menu__check" aria-hidden="true"></span><span data-action-label>Отметить выполненной</span>
+        </button>
+        <button type="button" data-task-action="details" role="menuitem" tabindex="-1">
+          <span class="task-glyph" data-icon="note" aria-hidden="true"></span>Детали задачи
+        </button>
+        <button type="button" data-task-action="delete" role="menuitem" tabindex="-1">
+          <span class="trash-icon" aria-hidden="true"></span>Удалить
+        </button>
+      </div>
     </dialog>
 
     <div id="guide-spotlight" class="guide-spotlight" aria-hidden="true" hidden><span class="guide-spotlight__window"></span></div>
@@ -204,8 +237,7 @@
         </div>
         <p id="guide-greeting" class="visually-hidden" role="status"></p>
         <div id="guide-practice" hidden>
-          <ul id="guide-practice-list" class="task-group__rows" aria-label="Тренировка свайпов"></ul>
-          <button type="button" id="guide-practice-delete" class="guide__alternative" hidden>Показать корзину</button>
+          <ul id="guide-practice-list" class="task-group__rows" aria-label="Учебная задача"></ul>
         </div>
         <div class="guide__actions">
           <button type="button" id="guide-back" class="secondary-button" hidden>Назад</button>
@@ -231,11 +263,6 @@
 
     <template id="task-template">
       <li class="task">
-        <div class="task__swipe-lane" aria-hidden="true">
-          <span class="task__swipe-status"></span>
-          <span class="task__swipe-remove"><span class="swipe-erase"></span></span>
-        </div>
-        <button class="task__swipe-delete" type="button" aria-label="Удалить задачу" hidden><span class="swipe-erase" aria-hidden="true"></span></button>
         <div class="task__surface">
           <label class="task__label">
             <input class="task__toggle" type="checkbox">
@@ -247,7 +274,7 @@
               </span>
             </span>
           </label>
-          <button class="task__edit" type="button" title="Детали задачи" aria-label="Изменить задачу" aria-haspopup="dialog">
+          <button class="task__edit" type="button" title="Действия с задачей" aria-label="Действия с задачей" aria-haspopup="menu" aria-expanded="false" aria-controls="task-actions-list">
             <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
             <span class="task__more" aria-hidden="true"></span>
           </button>

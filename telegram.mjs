@@ -20,6 +20,9 @@ export function initTelegram() {
   }
 
   return {
+    acknowledge() {
+      if (webApp?.isVersionAtLeast('6.1')) webApp.HapticFeedback?.selectionChanged?.();
+    },
     completeTask() {
       if (webApp?.isVersionAtLeast('6.1')) webApp.HapticFeedback?.impactOccurred('light');
     },
@@ -69,7 +72,8 @@ function setupClient(client) {
 
 function bindBackButton(back) {
   if (!back) return;
-  const topDialog = () => document.querySelector('dialog[open]:modal') ?? document.querySelector('dialog[open]');
+  const topDialog = () => document.querySelector('#planner-picker[open]') ??
+    document.querySelector('dialog[open]:modal, #task-actions[open]') ?? document.querySelector('dialog[open]');
   const sync = () => { if (topDialog()) back.show(); else back.hide(); };
   back.onClick(() => topDialog()?.close());
   const observer = new MutationObserver(sync);

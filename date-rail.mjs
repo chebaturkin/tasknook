@@ -18,8 +18,6 @@ export function createDateRail({ viewport, track, selector, template, title, pre
   let scrollFrame;
   let tabStop;
   let edgeTimer;
-  let gesture;
-  let blockClick = false;
 
   function rebuild(around) {
     const center = fromDateKey(around);
@@ -142,7 +140,7 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     edgeTimer = setTimeout(() => {
       browseTarget = '';
       const position = centerIndex();
-      if (!gesture && canExtend(position)) {
+      if (canExtend(position)) {
         const focused = document.activeElement?.closest('.calendar-day');
         const focusedKey = track.contains(focused) ? focused.dataset.date : '';
         const key = buttons[position].dataset.date;
@@ -157,7 +155,7 @@ export function createDateRail({ viewport, track, selector, template, title, pre
 
   track.addEventListener('click', (event) => {
     const button = event.target.closest('.calendar-day');
-    if (!button || blockClick) return;
+    if (!button) return;
     browseTarget = '';
     onSelect(button.dataset.date);
   });
@@ -171,42 +169,6 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     browseTarget = '';
     showDay(moveDate(button.dataset.date, move), { focus: true });
   });
-
-  viewport.addEventListener('pointerdown', (event) => {
-    browseTarget = '';
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    gesture = { id: event.pointerId, x: event.clientX, start: viewport.scrollLeft, dragging: false };
-  });
-
-  viewport.addEventListener('pointermove', (event) => {
-    if (gesture?.id !== event.pointerId) return;
-    const distance = event.clientX - gesture.x;
-    if (!gesture.dragging && Math.abs(distance) < 6) return;
-
-    if (!gesture.dragging) {
-      gesture.dragging = true;
-      viewport.dataset.dragging = '';
-      viewport.setPointerCapture(event.pointerId);
-    }
-    viewport.scrollLeft = gesture.start - distance;
-    event.preventDefault();
-  });
-
-  function release(event) {
-    if (gesture?.id !== event.pointerId) return;
-    const { dragging } = gesture;
-    gesture = null;
-    if (dragging) {
-      delete viewport.dataset.dragging;
-      blockClick = true;
-      setTimeout(() => { blockClick = false; }, 0);
-      settleAfterScroll();
-    }
-  }
-
-  window.addEventListener('pointerup', release);
-  viewport.addEventListener('pointercancel', release);
-  viewport.addEventListener('lostpointercapture', release);
 
   rebuild(today);
   new ResizeObserver(() => {

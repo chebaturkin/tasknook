@@ -76,7 +76,7 @@
 
 .icon-field { min-width: 0; margin: 0.1rem 0 0.6rem; padding: 0; border: 0; }
 .icon-field legend { margin-bottom: 0.27rem; padding: 0; color: var(--color-muted); font-size: 0.82rem; }
-.icon-options { display: flex; flex-wrap: wrap; gap: 0.33rem; }
+.icon-options { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .icon-option { position: relative; display: inline-grid; cursor: pointer; }
 .icon-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .icon-option__box {
@@ -88,21 +88,21 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   pointer-events: none;
-  transition: background-color 170ms, border-color 170ms, transform 180ms var(--ease);
+  transition: background-color var(--motion-normal), border-color var(--motion-normal), transform var(--motion-fast) var(--ease);
 }
 .icon-option input:checked + .icon-option__box { border-color: var(--color-selected-border); background: var(--color-selected); }
 .icon-option input:focus-visible + .icon-option__box { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .icon-option:active .icon-option__box { transform: scale(0.92); }
 
-.task-glyph { position: relative; display: inline-block; flex: none; width: 1.24rem; height: 1.16rem; color: var(--color-rust); }
+.task-glyph { position: relative; display: inline-block; flex: none; width: 1.18rem; height: 1.18rem; color: var(--color-rust); }
 .task-glyph::before, .task-glyph::after { position: absolute; content: ''; }
 .task-glyph[data-icon='none']::before { inset: calc(50% - 0.035rem) 21%; border-radius: 1rem; background: currentColor; }
-.task-glyph[data-icon='note']::before { inset: 5% 13%; border: 1.5px solid currentColor; border-radius: 0.24rem; }
-.task-glyph[data-icon='note']::after { inset: 35% 29% 33%; border: solid currentColor; border-width: 1.2px 0; }
+.task-glyph[data-icon='note']::before { inset: 4% 12%; border: 1.5px solid currentColor; border-radius: 0.28rem; }
+.task-glyph[data-icon='note']::after { inset: 35% 29% 35%; border: solid currentColor; border-width: 1.3px 0; border-radius: 1px; }
 .task-glyph[data-icon='spark']::before {
-  inset: 2%;
+  inset: 4%;
   background: currentColor;
-  clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 63%, 50% 100%, 37% 63%, 0 50%, 37% 35%);
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
 }
 .task-glyph[data-icon='cup']::before { inset: 23% 23% 12% 5%; border: 1.5px solid currentColor; border-radius: 0.2rem 0.2rem 0.46rem 0.46rem; }
 .task-glyph[data-icon='cup']::after { inset: 33% 3% 29% 76%; border: solid currentColor; border-width: 1.5px 1.5px 1.5px 0; border-radius: 0 0.34rem 0.34rem 0; }
@@ -112,6 +112,7 @@
 .task--just-done .task__icon[data-icon='note'] { animation: note-pop 420ms var(--ease); }
 .task--just-done .task__icon[data-icon='spark'] { animation: spark-pop 460ms var(--ease); }
 .task--just-done .task__icon[data-icon='cup'] { animation: cup-rock 450ms var(--ease); }
+.task--just-done .task__icon[data-icon='flag']::after { transform-origin: left center; animation: flag-ripple 420ms var(--ease); }
 .task--just-done .task__icon[data-icon='flag'] { animation: flag-raise 450ms var(--ease); }
 
 @keyframes mascot-leap {
@@ -132,6 +133,11 @@
 @keyframes note-pop { 0%, 100% { transform: none; } 32% { transform: translateY(-4px) rotate(-16deg) scale(1.24); } 68% { transform: rotate(8deg); } }
 @keyframes spark-pop { 0%, 100% { transform: none; } 45% { color: var(--color-rust); transform: rotate(40deg) scale(1.35); } }
 @keyframes cup-rock { 0%, 100% { transform: none; } 35% { transform: translateY(-3px) rotate(20deg); } 66% { transform: rotate(-10deg); } }
+@keyframes flag-ripple {
+  0%, 100% { scale: 1; }
+  36% { scale: 0.85 1.15; transform: skewY(6deg); }
+  68% { scale: 1.05 0.93; }
+}
 @keyframes flag-raise { 0%, 100% { transform: none; } 38% { transform: translateY(-5px) rotate(-12deg); } 70% { transform: rotate(13deg); } }
 
 @media (hover: hover) {
