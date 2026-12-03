@@ -6,12 +6,13 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   padding: var(--space-1) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-full);
-  background: var(--color-quiet);
+  background: transparent;
   color: var(--color-muted);
   font-size: var(--text-ui);
-  transition: background-color var(--motion-fast), color var(--motion-fast);
+  transition: background-color var(--motion-fast), color var(--motion-fast), transform var(--motion-fast) var(--ease);
 }
 .replay__toggle { display: inline-flex; align-items: center; gap: 0.31rem; }
+.replay__toggle:active { transform: scale(0.97); transition-duration: var(--motion-press); }
 .replay__icon { margin-top: -0.03rem; font-size: 1.08rem; line-height: 1; }
 .replay__options {
   position: absolute;
@@ -22,7 +23,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   padding: 0.3rem;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-inverse);
+  background: var(--color-surface);
   box-shadow: var(--shadow-raised);
   transform: translateX(-50%);
 }
@@ -44,7 +45,8 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   transition: background-color var(--motion-fast);
 }
 .task__label { user-select: none; }
-.task[data-menu-open] .task__surface { background: var(--color-quiet); }
+.task[data-menu-open] .task__surface, .task__surface:has(.task__label:active) { background: var(--color-hover); }
+.task__surface:has(.task__label:active) { transition-duration: var(--motion-press); }
 .task__surface::before {
   position: absolute;
   inset: 0.35rem 0.1rem;
@@ -95,7 +97,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   min-width: 0;
   max-width: 27ch;
   margin: 0;
-  color: var(--color-accent-ink);
+  color: var(--color-text);
   font-size: clamp(0.75rem, 2vw, 0.91rem);
   font-weight: 560;
   line-height: 1.24;
@@ -124,7 +126,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   inset: 50% var(--space-3) auto;
   translate: 0 -50%;
   color: var(--color-muted);
-  opacity: 0.9;
+  opacity: 1;
   line-height: 1.16;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -154,10 +156,10 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-muted);
-  transition: background var(--motion-fast), transform var(--motion-normal) var(--ease);
+  transition: background-color var(--motion-fast), color var(--motion-fast), scale var(--motion-fast) var(--ease);
 }
-.list-options-toggle:active { scale: 0.92; }
-.list-options-toggle[aria-expanded='true'] { background: var(--color-quiet); color: var(--color-accent-ink); }
+.list-options-toggle:active { scale: 0.94; transition-duration: var(--motion-press); }
+.list-options-toggle[aria-expanded='true'] { background: var(--color-hover); color: var(--color-text); }
 .list-options-toggle[data-filtered]::after {
   position: absolute;
   top: 0.42rem;
@@ -165,7 +167,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--color-rust);
+  background: var(--color-accent-strong);
   content: '';
 }
 .filter-icon {
@@ -191,9 +193,8 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--color-quiet);
+  padding: var(--space-2) 0 0;
+  border-bottom: 1px solid var(--color-line);
 }
 .list-options__search { position: relative; display: block; min-width: 0; }
 .list-options__search .search__icon { position: absolute; z-index: 1; top: 1rem; left: 0.72rem; color: var(--color-muted); pointer-events: none; }
@@ -210,7 +211,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-accent-ink);
+  color: var(--color-text);
   font-size: var(--text-ui);
 }
 .task__edit {
@@ -227,7 +228,8 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   color: var(--color-muted);
   transition: background-color var(--motion-normal), transform var(--motion-fast) var(--ease);
 }
-.task__edit:active { transform: scale(0.94); }
+.task__edit:active { transform: scale(0.94); transition-duration: var(--motion-press); }
+.task__edit[aria-expanded='true'] .task__more { color: var(--color-text); }
 .task__more {
   width: 12px;
   height: 12px;
@@ -269,9 +271,9 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   font-size: var(--text-ui);
 }
 .editor-tabs [aria-selected='true'] {
-  color: var(--color-accent-ink);
+  color: var(--color-text);
   font-weight: 650;
-  box-shadow: inset 0 -2px var(--color-rust);
+  box-shadow: inset 0 -2px var(--color-accent-strong);
 }
 .editor-tab-dot { display: none; }
 [data-populated] .editor-tab-dot {
@@ -280,14 +282,14 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   height: 4px;
   margin: 0 0 0.13rem 0.3rem;
   border-radius: 50%;
-  background: var(--color-rust);
+  background: var(--color-accent-strong);
 }
 .editor-panel {
   min-height: 12rem;
   padding: var(--space-4) 0 var(--space-3);
 }
 .editor-panel :is(input:not([type='radio']), textarea):user-invalid {
-  border-color: var(--color-danger-ink);
+  border-color: var(--color-accent-strong);
 }
 .edit-dialog__notes textarea { min-height: 5.3rem; max-height: 38dvh; }
 .editor-panel .plan-fields { padding-top: 0; }
@@ -303,10 +305,12 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-accent-ink);
+  color: var(--color-accent-strong);
+  transition: background-color var(--motion-fast), transform var(--motion-fast) var(--ease);
 }
+.edit-dialog__delete:active { transform: scale(0.94); transition-duration: var(--motion-press); }
 @media (hover: hover) {
-  .edit-dialog__delete:hover { background: var(--color-danger-surface); color: var(--color-danger-ink); }
+  .edit-dialog__delete:hover { background: var(--color-hover); }
 }
 .celebration__line {
   max-width: 34ch;
@@ -363,7 +367,7 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(ellipse at 50% 43%, var(--color-selected), var(--color-page) 58%);
+  background: var(--color-page);
   content: '';
 }
 .guide:is([data-mode='intro'], [data-mode='docking']) .guide__scene {
@@ -413,14 +417,14 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
 .composer__plan summary.guide-target,
 .calendar__viewport.guide-target {
   border-radius: var(--radius-md);
-  box-shadow: 0 0 0 1px var(--color-rust);
+  box-shadow: 0 0 0 1px var(--color-accent-strong);
 }
 
 @media (hover: hover) {
-  .list-options-toggle:hover, .list-reset:hover { background: var(--color-quiet); }
-  .task:hover .task__surface { background: color-mix(in srgb, var(--color-quiet) 65%, transparent); }
-  .task__edit:hover { background: var(--color-quiet); color: var(--color-accent-ink); }
-  .replay__toggle:hover, .replay__options button:hover { background: var(--color-quiet); color: var(--color-accent-ink); }
+  .list-options-toggle:hover, .list-reset:hover { background: var(--color-hover); }
+  .task__surface:has(.task__label:hover) { background: var(--color-hover); }
+  .task__edit:hover { background: var(--color-hover); color: var(--color-text); }
+  .replay__toggle:hover, .replay__options button:hover { background: var(--color-hover); color: var(--color-text); }
 }
 @media (max-width: 45rem) {
   .guide[data-mode='coach'] { width: calc(100% - 1.25rem); right: 0.625rem; bottom: max(0.625rem, env(safe-area-inset-bottom)); }
@@ -438,7 +442,7 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
 }
 @media (max-width: 23rem) {
   .page-header__mascot { --mascot-size: 3.5rem; }
-  .list-options { gap: var(--space-1); padding-inline: var(--space-2); }
+  .list-options { gap: var(--space-1); }
   .list-options .sort select { font-size: var(--text-caption); }
 }
 @media (max-width: 22rem) {
@@ -451,7 +455,8 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
   .guide__mascot { --mascot-size: 5.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .list-options-toggle:active, .task__edit:active, .mascot-stage--speaking .page-header__mascot { scale: none; translate: none; transform: none; }
+  .list-options-toggle:active, .task__edit:active, .replay__toggle:active, .edit-dialog__delete:active,
+  .mascot-stage--speaking .page-header__mascot { scale: none; translate: none; transform: none; }
 }
 
 .guide-spotlight {
@@ -470,9 +475,6 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
 }
 .guide-spotlight--practice { background: var(--color-overlay); }
 .guide-spotlight--practice .guide-spotlight__window { visibility: hidden; }
-.guide-open:has(.guide[data-mode='coach']) .workspace > :is(.page-header, .composer, .calendar):not(.guide-region) {
-  filter: blur(1.25px);
-}
 .guide-open:has(.guide[data-mode='coach']) .mascot-stage { visibility: hidden; }
 .guide-pointer {
   --mascot-size: 3rem;
@@ -488,7 +490,7 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
 .guide-pointer--pushed .mascot__arm--right { animation: mascot-wave 535ms var(--ease); }
 .guide[data-mode='coach'] .primary-button:disabled {
   cursor: default;
-  background: var(--color-quiet);
+  background: var(--color-line);
   color: var(--color-muted);
 }
 #guide-practice {
@@ -553,20 +555,60 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
   transition: background-color var(--motion-fast), transform var(--motion-fast) var(--ease);
 }
 .task-menu button :is(.task-glyph, .trash-icon, .task-menu__check) { justify-self: center; }
-.task-menu button:active { transform: scale(0.98); }
+.task-menu button:active { background: var(--color-hover); transform: scale(0.98); transition-duration: var(--motion-press); }
 .task-menu button:focus-visible { outline-offset: -2px; }
-.task-menu [data-task-action='delete'] { color: var(--color-danger-ink); }
+.task-menu [data-task-action='delete'] { color: var(--color-accent-strong); }
 .task-menu__check {
   width: 0.46rem;
   height: 0.72rem;
-  border: solid var(--color-rust);
+  border: solid var(--color-accent-strong);
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-0.15rem) rotate(45deg);
 }
 @media (hover: hover) {
-  .task-menu button:hover { background: var(--color-quiet); }
-  .task-menu [data-task-action='delete']:hover { background: var(--color-danger-surface); }
+  .task-menu button:hover { background: var(--color-hover); }
 }
 @media (prefers-reduced-motion: reduce) {
   .task-menu button:active { transform: none; }
+}
+
+body:has(.planner-picker[open]) .edit-dialog::backdrop {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@supports (overlay: auto) and (transition-behavior: allow-discrete) {
+  :is(dialog.edit-dialog, dialog.planner-picker) {
+    --dialog-offset: 0 0.35rem;
+    opacity: 0;
+    translate: var(--dialog-offset);
+    pointer-events: none;
+    transition: opacity var(--motion-fast) var(--ease), translate var(--motion-fast) var(--ease),
+      display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete;
+  }
+  :is(dialog.edit-dialog, dialog.planner-picker)[open] {
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
+    transition-duration: var(--motion-normal);
+    animation: none;
+  }
+  :is(dialog.edit-dialog, dialog.planner-picker)::backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fast) var(--ease),
+      display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete;
+  }
+  :is(dialog.edit-dialog, dialog.planner-picker)[open]::backdrop {
+    opacity: 1;
+    pointer-events: auto;
+    animation: none;
+  }
+  @starting-style {
+    :is(dialog.edit-dialog, dialog.planner-picker)[open] { opacity: 0; translate: var(--dialog-offset); }
+    :is(dialog.edit-dialog, dialog.planner-picker)[open]::backdrop { opacity: 0; }
+  }
+  @media (max-width: 45rem) {
+    dialog.edit-dialog { --dialog-offset: 0 0.8rem; }
+  }
 }

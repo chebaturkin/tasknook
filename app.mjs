@@ -54,7 +54,7 @@ const celebrationLine = document.querySelector('#celebration-line');
 const celebrationParticles = document.querySelector('#celebration-particles');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = getComputedStyle(document.documentElement);
-const settleDuration = parseFloat(motion.getPropertyValue('--motion-settle')) || 320;
+const settleDuration = parseFloat(motion.getPropertyValue('--motion-settle')) || 280;
 const stateDuration = parseFloat(motion.getPropertyValue('--motion-normal')) || 200;
 const plural = new Intl.PluralRules('ru');
 
@@ -415,14 +415,14 @@ function rotateSuggestions() {
   setInterval(async () => {
     if (document.hidden || document.activeElement === input || input.value || reducedMotion.matches || document.body.classList.contains('guide-open')) return;
     const out = hint.animate(
-      [{ opacity: 0.9, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }],
+      [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }],
       { duration: 150, easing: 'ease-in' },
     );
     await out.finished;
     index = (index + 1) % suggestions.length;
     hint.textContent = suggestions[index];
     hint.animate(
-      [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 0.9, transform: 'translateY(0)' }],
+      [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }],
       { duration: 230, easing: 'ease-out' },
     );
   }, 3600);
@@ -466,7 +466,7 @@ function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
 
   if (animate && !reducedMotion.matches) {
     const duration = switching ? settleDuration : stateDuration;
-    const motion = dayDirection ? 'translateX(' + dayDirection * 12 + 'px)' : 'translateY(5px)';
+    const motion = dayDirection ? 'translateX(' + dayDirection * 8 + 'px)' : 'translateY(3px)';
     if (switching) {
       const currentHeight = dayResults.getBoundingClientRect().height;
       if (Math.abs(previousHeight - currentHeight) > 2) {
@@ -477,7 +477,7 @@ function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
       }
     }
     resultsAnimation = (list.hidden ? empty : list).animate(
-      [{ opacity: switching ? 0.25 : 0.65, transform: motion }, { opacity: 1, transform: 'none' }],
+      [{ opacity: switching ? 0.56 : 0.78, transform: motion }, { opacity: 1, transform: 'none' }],
       { duration, easing: 'cubic-bezier(.2,.65,.3,1)' },
     );
   }
@@ -525,7 +525,7 @@ function updateGroupProgress(group, stats) {
   meter.setAttribute('aria-label', 'Выполнено в группе «' + group.querySelector('.task-group__title').textContent + '»');
   meter.setAttribute('aria-valuenow', stats.done);
   meter.setAttribute('aria-valuemax', stats.total);
-  meter.style.setProperty('--day-fill', (stats.done / stats.total) * 100 + '%');
+  meter.style.setProperty('--fill', stats.done / stats.total);
   meter.querySelector('.task-group__count').textContent = stats.done + ' / ' + stats.total;
 }
 
@@ -581,8 +581,7 @@ function updateOverview() {
   doneCount.textContent = done;
   totalCount.textContent = scoped.length;
   summary.textContent = done + ' из ' + scoped.length + ' задач';
-  const percent = scoped.length ? (done / scoped.length) * 100 : 0;
-  progress.style.setProperty('--progress', percent + '%');
+  progress.style.setProperty('--fill', scoped.length ? done / scoped.length : 0);
   progress.style.setProperty('--segment', (100 / Math.min(scoped.length || 5, 8)) + '%');
   if (!selectedDate) {
     const stats = getDayStats();

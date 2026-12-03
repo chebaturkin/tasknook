@@ -3,31 +3,18 @@
 
   --color-page: #f8f7f3;
   --color-surface: #fffdfa;
-  --color-quiet: #f2ece3;
-  --color-line: #e3dace;
-  --color-field-border: #b7a698;
-  --color-outline: #8d7261;
   --color-text: #2d2721;
-  --color-muted: #675b50;
-
+  --color-muted: #655d54;
   --color-accent: #f3ac7d;
-  --color-accent-hover: #f8b989;
-  --color-accent-ink: #59351f;
-  --color-selected: #fae3d0;
-  --color-selected-border: #c89472;
-  --color-rust: #a65532;
-  --color-focus: #935737;
-  --color-track: #e9ded0;
+  --color-accent-strong: #984825;
 
-  --color-danger-surface: #f1e0db;
-  --color-danger-hover: #ebd0c7;
-  --color-danger-ink: #773b32;
-
-  --color-stage: #36261f;
-  --color-stage-light: #56392b;
-  --color-inverse: #fff8ee;
-  --color-overlay: rgb(45 39 33 / 30%);
-  --shadow-raised: 0 8px 24px rgb(45 39 33 / 12%);
+  --color-line: color-mix(in srgb, var(--color-text) 13%, var(--color-surface));
+  --color-control: color-mix(in srgb, var(--color-text) 54%, var(--color-surface));
+  --color-hover: color-mix(in srgb, var(--color-text) 6%, transparent);
+  --color-selected: color-mix(in srgb, var(--color-accent) 36%, var(--color-surface));
+  --color-accent-hover: color-mix(in srgb, var(--color-text) 7%, var(--color-accent));
+  --color-overlay: color-mix(in srgb, var(--color-text) 28%, transparent);
+  --shadow-raised: 0 8px 20px color-mix(in srgb, var(--color-text) 11%, transparent);
 
   --typeface: Onest, system-ui, sans-serif;
   --text-caption: 0.75rem;
@@ -58,10 +45,11 @@
   --size-day-short: 3.75rem;
   --size-day-rise: 0.75rem;
 
+  --motion-press: 90ms;
   --motion-fast: 140ms;
   --motion-normal: 200ms;
-  --motion-settle: 320ms;
+  --motion-settle: 280ms;
   --motion-scene: 640ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
-  --ease-spring: cubic-bezier(0.21, 0.78, 0.32, 1.04);
+  --ease-spring: cubic-bezier(0.22, 0.75, 0.26, 1);
 }
