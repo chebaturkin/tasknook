@@ -57,6 +57,17 @@ export function selectTasks(tasks, { status = 'all', date = '', query = '', sort
   return visible.sort(compareNewest);
 }
 
+export function groupTasksByDate(tasks) {
+  const groups = new Map();
+  for (const task of tasks) {
+    if (!groups.has(task.date)) groups.set(task.date, []);
+    groups.get(task.date).push(task);
+  }
+  return [...groups].sort(([first], [second]) =>
+    (first || '9999-12-32').localeCompare(second || '9999-12-32'),
+  );
+}
+
 export function loadTasks(storage) {
   const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
   const tasks = [];
@@ -77,12 +88,12 @@ export function loadTasks(storage) {
 }
 
 // Each task has its own record. A completion write cannot recreate a deleted task.
-export function saveNewTask(storage, { id, title, createdAt, date, time, estimate, icon }) {
-  storage.setItem(`${TASK_PREFIX}${id}`, JSON.stringify({ title, createdAt, date, time, estimate, icon }));
+export function saveNewTask(storage, { id, title, createdAt, date, time, estimate, icon, notes }) {
+  storage.setItem(`${TASK_PREFIX}${id}`, JSON.stringify({ title, createdAt, date, time, estimate, icon, notes }));
 }
 
-export function saveTaskDetails(storage, { id, title, date, time, estimate, icon }) {
-  storage.setItem(`${DETAILS_PREFIX}${id}`, JSON.stringify({ title, date, time, estimate, icon }));
+export function saveTaskDetails(storage, { id, title, date, time, estimate, icon, notes }) {
+  storage.setItem(`${DETAILS_PREFIX}${id}`, JSON.stringify({ title, date, time, estimate, icon, notes }));
 }
 
 export function saveTaskDone(storage, id, done) {
@@ -109,7 +120,7 @@ function parseRecord(value) {
   }
 }
 
-function normalizePlan({ date, time, estimate, icon }) {
+function normalizePlan({ date, time, estimate, icon, notes }) {
   let day = '';
   if (typeof date === 'string' && date >= '0001-01-01' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     const iso = new Date(date + 'T12:00:00Z');
@@ -122,5 +133,6 @@ function normalizePlan({ date, time, estimate, icon }) {
     time: hour,
     estimate: Number.isSafeInteger(minutes) && minutes > 0 ? minutes : null,
     icon: Object.hasOwn(TASK_ICONS, icon) ? icon : '',
+    notes: typeof notes === 'string' ? notes.trim() : '',
   };
 }

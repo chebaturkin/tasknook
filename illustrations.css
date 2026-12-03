@@ -61,20 +61,20 @@
 .icon-option input:focus-visible + .icon-option__box { outline: 2px solid #9b582d; outline-offset: 3px; }
 .icon-option:active .icon-option__box { transform: scale(0.92); }
 
-.task-glyph { position: relative; display: inline-block; flex: none; width: 1.05rem; height: 1.05rem; color: #96603a; }
+.task-glyph { position: relative; display: inline-block; flex: none; width: 1.24rem; height: 1.16rem; color: #96603a; }
 .task-glyph::before, .task-glyph::after { position: absolute; content: ''; }
 .task-glyph[data-icon='none']::before { inset: calc(50% - 0.035rem) 21%; border-radius: 1rem; background: currentColor; }
-.task-glyph[data-icon='note']::before { inset: 4% 19% 4% 14%; border: 1px solid currentColor; border-radius: 0.18rem; }
-.task-glyph[data-icon='note']::after { inset: 35% 36% 31% 30%; border: solid currentColor; border-width: 1px 0; }
+.task-glyph[data-icon='note']::before { inset: 5% 13%; border: 1.5px solid currentColor; border-radius: 0.24rem; }
+.task-glyph[data-icon='note']::after { inset: 35% 29% 33%; border: solid currentColor; border-width: 1.2px 0; }
 .task-glyph[data-icon='spark']::before {
   inset: 2%;
   background: currentColor;
   clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 63%, 50% 100%, 37% 63%, 0 50%, 37% 35%);
 }
-.task-glyph[data-icon='cup']::before { inset: 25% 24% 12% 5%; border: 1px solid currentColor; border-radius: 0.15rem 0.15rem 0.4rem 0.4rem; }
-.task-glyph[data-icon='cup']::after { inset: 33% 4% 31% 75%; border: solid currentColor; border-width: 1px 1px 1px 0; border-radius: 0 0.3rem 0.3rem 0; }
-.task-glyph[data-icon='flag']::before { inset: 4% auto 5% 21%; width: 1px; border-radius: 1rem; background: currentColor; }
-.task-glyph[data-icon='flag']::after { inset: 7% 10% 45% 21%; background: currentColor; clip-path: polygon(0 0, 100% 0, 74% 48%, 100% 100%, 0 100%); }
+.task-glyph[data-icon='cup']::before { inset: 23% 23% 12% 5%; border: 1.5px solid currentColor; border-radius: 0.2rem 0.2rem 0.46rem 0.46rem; }
+.task-glyph[data-icon='cup']::after { inset: 33% 3% 29% 76%; border: solid currentColor; border-width: 1.5px 1.5px 1.5px 0; border-radius: 0 0.34rem 0.34rem 0; }
+.task-glyph[data-icon='flag']::before { inset: 4% auto 5% 14%; width: 1.5px; border-radius: 1rem; background: currentColor; }
+.task-glyph[data-icon='flag']::after { inset: 7% 6% 43% 17%; background: currentColor; clip-path: polygon(0 0, 100% 0, 76% 48%, 100% 100%, 0 100%); }
 
 .task--just-done .task__icon[data-icon='note'] { animation: note-pop 420ms var(--ease); }
 .task--just-done .task__icon[data-icon='spark'] { animation: spark-pop 460ms var(--ease); }

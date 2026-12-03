@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Личный список задач с планированием на неделю и сохранением в браузере.">
     <meta name="theme-color" content="#f8f7f3">
-    <title>Дела · Личный планировщик</title>
+    <title>Задачник</title>
     <link rel="icon" href="./assets/icon.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
     <link rel="stylesheet" href="./illustrations.css">
@@ -14,10 +14,8 @@
   <body>
     <main class="workspace">
       <header class="page-header">
-        <div class="page-header__title">
-          <span class="page-header__mascot" data-mascot aria-hidden="true"></span>
-          <h1 id="view-heading">Задачи</h1>
-        </div>
+        <h1 class="visually-hidden">Задачник</h1>
+        <span class="page-header__mascot" data-mascot aria-hidden="true"></span>
         <aside class="progress" aria-labelledby="progress-heading">
           <div class="progress__caption">
             <h2 id="progress-heading">Выполнено</h2>
@@ -80,18 +78,13 @@
                 <div class="icon-options"></div>
               </fieldset>
             </details>
-          </form>
-
-          <p id="storage-message" class="storage-message" hidden>Браузер не смог сохранить изменения. Они могут пропасть после перезагрузки.</p>
-
-          <div class="list-heading">
-            <p id="visible-count">0 задач</p>
-            <div class="list-heading__tools">
+            <div class="composer__tools">
               <label class="sort">
                 <span class="visually-hidden">Сортировка задач</span>
-                <select id="task-sort">
+                <span id="sort-description" class="visually-hidden">Порядок задач внутри каждого дня</span>
+                <select id="task-sort" aria-describedby="sort-description">
                   <option value="newest">Сначала новые</option>
-                  <option value="schedule" selected>По дате и времени</option>
+                  <option value="schedule" selected>По времени</option>
                   <option value="duration">По длительности</option>
                 </select>
               </label>
@@ -99,14 +92,17 @@
                 <span class="search__icon" aria-hidden="true"></span>
               </button>
             </div>
-          </div>
+          </form>
+
+          <p id="storage-message" class="storage-message" hidden>Браузер не смог сохранить изменения. Они могут пропасть после перезагрузки.</p>
+          <p id="visible-count" class="visually-hidden" aria-live="polite">0 задач</p>
 
           <div class="search" id="search-field" hidden>
             <label class="visually-hidden" for="task-search">Поиск задач</label>
             <input id="task-search" type="search" placeholder="Найти по названию" autocomplete="off">
           </div>
 
-          <ul id="task-list" class="task-list" role="list" aria-label="Задачи" hidden></ul>
+          <div id="task-list" class="task-list" hidden></div>
           <div id="task-empty" class="empty">
             <p class="empty__title" id="empty-title">Пока нет задач</p>
             <p class="empty__text" id="empty-text">Добавь свою или открой пример.</p>
@@ -133,6 +129,7 @@
           <button type="button" id="close-editor" class="close-button" aria-label="Закрыть окно"><span aria-hidden="true"></span></button>
         </div>
         <label class="edit-dialog__title">Название<input name="title" type="text" autocomplete="off" required autofocus></label>
+        <label class="edit-dialog__notes">Заметка<textarea name="notes" rows="3" placeholder="Например, ссылка или то, что важно учесть"></textarea></label>
         <div class="plan-fields">
           <label>Дата<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
           <label>Время<input name="time" type="time" disabled></label>
@@ -142,6 +139,7 @@
           <legend>Иконка задачи</legend>
           <div class="icon-options"></div>
         </fieldset>
+        <p id="edit-message" class="edit-dialog__message" role="status"></p>
         <div class="edit-dialog__footer">
           <button type="button" id="cancel-editor" class="secondary-button">Отмена</button>
           <button type="submit" class="primary-button">Сохранить</button>
@@ -168,21 +166,31 @@
         <label class="task__label">
           <input class="task__toggle" type="checkbox">
           <span class="task__check" aria-hidden="true"></span>
-          <span class="task__body">
-            <span class="task__line">
-              <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
-              <span class="task__title"></span>
-            </span>
-            <span class="task__metadata" hidden>
-              <span class="task__date" hidden></span><span class="task__estimate" hidden></span>
-            </span>
-          </span>
         </label>
-        <div class="task__actions">
-          <button class="task__edit" type="button" aria-label="Изменить задачу"><span class="pencil-icon" aria-hidden="true"></span></button>
-          <button class="task__delete" type="button" aria-label="Удалить задачу"><span class="trash-icon" aria-hidden="true"></span></button>
-        </div>
+        <button class="task__edit task__body" type="button" aria-label="Изменить задачу" aria-haspopup="dialog">
+          <span class="task__line">
+            <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
+            <span class="task__title"></span>
+          </span>
+          <span class="task__metadata" hidden>
+            <span class="task__date" hidden></span><span class="task__estimate" hidden></span>
+          </span>
+        </button>
+        <button class="task__delete" type="button" aria-label="Удалить задачу"><span class="trash-icon" aria-hidden="true"></span></button>
       </li>
+    </template>
+
+    <template id="group-template">
+      <section class="task-group">
+        <div class="task-group__header">
+          <h2 class="task-group__title"></h2>
+          <div class="task-group__progress" role="progressbar" aria-valuemin="0">
+            <span class="task-group__count" aria-hidden="true"></span>
+            <span class="task-group__track" aria-hidden="true"></span>
+          </div>
+        </div>
+        <ul class="task-group__rows" role="list"></ul>
+      </section>
     </template>
 
     <template id="day-template">

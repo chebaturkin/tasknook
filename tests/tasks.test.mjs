@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addTask, deleteTask, editTask, loadTasks, removeSavedTask, restoreTask, saveNewTask,
+  addTask, deleteTask, editTask, groupTasksByDate, loadTasks, removeSavedTask, restoreTask, saveNewTask,
   saveTaskDetails, saveTaskDone, selectTasks, setTaskDone, STORAGE_PREFIX,
 } from '../tasks.mjs';
 
@@ -106,4 +106,28 @@ test('optional task icons survive reload and can be changed or removed', () => {
   saveTaskDetails(storage, cleared);
   assert.equal(loadTasks(storage)[0].icon, '');
   assert.equal(addTask([], 'Ввести название', { icon: 'unavailable' })[0].icon, '');
+});
+
+test('date groups stay in calendar order and keep the selected order inside each day', () => {
+  let tasks = addTask([], 'Без даты');
+  tasks = addTask(tasks, 'Вечер', { date: '2026-12-03', time: '18:00' });
+  tasks = addTask(tasks, 'Утро', { date: '2026-12-03', time: '09:00' });
+  tasks = addTask(tasks, 'Завтра', { date: '2026-12-04' });
+  const grouped = groupTasksByDate(selectTasks(tasks, { sort: 'newest' }));
+  assert.deepEqual(grouped.map(([day, entries]) => [day, entries.map(({ title }) => title)]), [
+    ['2026-12-03', ['Утро', 'Вечер']],
+    ['2026-12-04', ['Завтра']],
+    ['', ['Без даты']],
+  ]);
+});
+
+test('notes are optional, editable and keep line breaks after reloading', () => {
+  const storage = createStorage();
+  const tasks = addTask([], 'Собрать вопросы');
+  saveNewTask(storage, tasks[0]);
+  assert.equal(loadTasks(storage)[0].notes, '');
+
+  const [updated] = editTask(tasks, tasks[0].id, { ...tasks[0], notes: '  Вопрос первый\nВопрос второй  ' });
+  saveTaskDetails(storage, updated);
+  assert.equal(loadTasks(storage)[0].notes, 'Вопрос первый\nВопрос второй');
 });

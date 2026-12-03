@@ -1,5 +1,5 @@
 import {
-  addTask, deleteTask, editTask, loadTasks, removeSavedTask, restoreTask, saveNewTask,
+  addTask, deleteTask, editTask, groupTasksByDate, loadTasks, removeSavedTask, restoreTask, saveNewTask,
   saveTaskDetails, saveTaskDone, selectTasks, setTaskDone, STORAGE_PREFIX, TASK_ICONS,
 } from './tasks.mjs';
 import { dateKey, formatDay, fromDateKey, plusDays } from './calendar.mjs';
@@ -11,6 +11,7 @@ const planner = document.querySelector('#composer-plan');
 const plannerLabel = document.querySelector('#composer-plan-label');
 const list = document.querySelector('#task-list');
 const taskTemplate = document.querySelector('#task-template');
+const groupTemplate = document.querySelector('#group-template');
 const summary = document.querySelector('#task-summary');
 const doneCount = document.querySelector('#task-done');
 const totalCount = document.querySelector('#task-total');
@@ -31,6 +32,7 @@ const visibleCount = document.querySelector('#visible-count');
 const clearDay = document.querySelector('#clear-day');
 const editDialog = document.querySelector('#edit-dialog');
 const editForm = document.querySelector('#edit-form');
+const editMessage = document.querySelector('#edit-message');
 const undoToast = document.querySelector('#undo-toast');
 const undoButton = document.querySelector('#undo-delete');
 const celebration = document.querySelector('#celebration');
@@ -106,7 +108,9 @@ form.addEventListener('submit', (event) => {
   const task = next[0];
   updateTasks(next, (storage) => saveNewTask(storage, task));
   makeVisible(task);
+  const sortOrder = sort.value;
   form.reset();
+  sort.value = sortOrder;
   writePlanDate(form, selectedDate);
   updatePlanFields(form);
   planner.open = false;
@@ -244,9 +248,14 @@ editForm.addEventListener('submit', (event) => {
 
   refreshFromStorage();
   const task = tasks.find(({ id }) => id === editingTask.id);
+  if (!task) {
+    editMessage.textContent = 'Задача удалена в другой вкладке. Здесь можно скопировать внесённые изменения.';
+    return;
+  }
+
   const draft = { title, ...readPlan(editForm) };
   const changed = Object.entries(draft).filter(([field, value]) => value !== String(editingTask[field] ?? ''));
-  if (task && changed.length) {
+  if (changed.length) {
     const next = editTask(tasks, task.id, { ...task, ...Object.fromEntries(changed) });
     const updated = next.find(({ id }) => id === task.id);
     updateTasks(next, (storage) => saveTaskDetails(storage, updated));
@@ -317,16 +326,21 @@ function currentResults() {
 function renderResults({ animate = false, entering = [] } = {}) {
   const focused = document.activeElement;
   const focusedRow = focused?.closest('.task');
+  const visible = currentResults();
 
-  list.replaceChildren(...currentResults().map((task) => {
-    const row = buildRow(task);
-    const sequence = entering.indexOf(task.id);
-    if (sequence >= 0) {
-      row.classList.add('task--new');
-      row.style.setProperty('--enter-delay', (sequence * 36) + 'ms');
-    }
-    return row;
-  }));
+  if (selectedDate) {
+    const rows = document.createElement('ul');
+    rows.className = 'task-group__rows';
+    rows.setAttribute('role', 'list');
+    rows.setAttribute('aria-label', 'Задачи на выбранный день');
+    appendRows(rows, visible, entering);
+    list.replaceChildren(rows);
+  } else {
+    const stats = getDayStats();
+    list.replaceChildren(...groupTasksByDate(visible).map(([date, entries]) =>
+      buildGroup(date, entries, stats.get(date), entering),
+    ));
+  }
   updateListVisibility();
 
   if (focusedRow) {
@@ -344,10 +358,58 @@ function renderResults({ animate = false, entering = [] } = {}) {
   }
 }
 
+function appendRows(container, entries, entering) {
+  for (const task of entries) {
+    const row = buildRow(task);
+    const sequence = entering.indexOf(task.id);
+    if (sequence >= 0) {
+      row.classList.add('task--new');
+      row.style.setProperty('--enter-delay', (sequence * 36) + 'ms');
+    }
+    container.append(row);
+  }
+}
+
+function buildGroup(key, entries, stats, entering) {
+  const group = groupTemplate.content.firstElementChild.cloneNode(true);
+  const title = group.querySelector('.task-group__title');
+  const rows = group.querySelector('.task-group__rows');
+  const date = key ? fromDateKey(key) : null;
+
+  group.dataset.date = key;
+  title.textContent = date ? formatDay(date, date.getFullYear() !== new Date().getFullYear()) : 'Без даты';
+  updateGroupProgress(group, stats);
+  appendRows(rows, entries, entering);
+  return group;
+}
+
+function getDayStats() {
+  const stats = new Map();
+  for (const task of tasks) {
+    const day = stats.get(task.date) ?? { total: 0, done: 0 };
+    day.total += 1;
+    if (task.done) day.done += 1;
+    stats.set(task.date, day);
+  }
+  return stats;
+}
+
+function updateGroupProgress(group, stats) {
+  if (!stats?.total) return;
+  const meter = group.querySelector('.task-group__progress');
+  meter.setAttribute('aria-label', 'Выполнено в группе «' + group.querySelector('.task-group__title').textContent + '»');
+  meter.setAttribute('aria-valuenow', stats.done);
+  meter.setAttribute('aria-valuemax', stats.total);
+  meter.style.setProperty('--day-fill', (stats.done / stats.total) * 100 + '%');
+  meter.querySelector('.task-group__count').textContent = stats.done + ' / ' + stats.total;
+}
+
 function buildRow(task) {
   const row = taskTemplate.content.firstElementChild.cloneNode(true);
   row.dataset.id = task.id;
-  row.querySelector('.task__toggle').checked = task.done;
+  const checkbox = row.querySelector('.task__toggle');
+  checkbox.checked = task.done;
+  checkbox.setAttribute('aria-label', task.title);
   row.querySelector('.task__title').textContent = task.title;
   const icon = row.querySelector('.task__icon');
   icon.hidden = !task.icon;
@@ -355,13 +417,18 @@ function buildRow(task) {
 
   const date = row.querySelector('.task__date');
   const estimate = row.querySelector('.task__estimate');
-  const day = task.date && task.date !== selectedDate ? formatDay(fromDateKey(task.date), true) : '';
-  date.textContent = [day, task.time].filter(Boolean).join(' · ');
-  date.hidden = !date.textContent;
+  date.textContent = task.time;
+  date.hidden = !task.time;
   estimate.hidden = task.estimate === null;
   if (task.estimate !== null) estimate.textContent = '≈ ' + task.estimate + ' мин';
-  row.querySelector('.task__metadata').hidden = date.hidden && estimate.hidden;
-  row.querySelector('.task__edit').setAttribute('aria-label', 'Изменить задачу «' + task.title + '»');
+  const metadata = row.querySelector('.task__metadata');
+  const edit = row.querySelector('.task__edit');
+  metadata.hidden = date.hidden && estimate.hidden;
+  edit.setAttribute('aria-label', 'Изменить задачу «' + task.title + '»');
+  if (!metadata.hidden) {
+    metadata.id = 'task-meta-' + task.id;
+    edit.setAttribute('aria-describedby', metadata.id);
+  }
   row.querySelector('.task__delete').setAttribute('aria-label', 'Удалить задачу «' + task.title + '»');
   return row;
 }
@@ -390,12 +457,15 @@ function updateOverview() {
   const percent = scoped.length ? (done / scoped.length) * 100 : 0;
   progress.style.setProperty('--progress', percent + '%');
   progress.style.setProperty('--segment', (100 / Math.min(scoped.length || 5, 8)) + '%');
-  visibleCount.textContent = taskCount(currentResults().length);
+  if (!selectedDate) {
+    const stats = getDayStats();
+    for (const group of list.querySelectorAll('.task-group')) updateGroupProgress(group, stats.get(group.dataset.date));
+  }
   renderCalendar();
 }
 
 function updateListVisibility() {
-  const hasRows = list.childElementCount > 0;
+  const hasRows = Boolean(list.querySelector('.task'));
   list.hidden = !hasRows;
   empty.hidden = hasRows;
 
@@ -403,6 +473,8 @@ function updateListVisibility() {
     const query = search.value.trim();
     const isNew = tasks.length === 0 && !query && !selectedDate && status === 'all';
     if (query) emptyTitle.textContent = 'Ничего не найдено';
+    else if (selectedDate && status === 'done') emptyTitle.textContent = 'На этот день нет выполненных задач';
+    else if (selectedDate && status === 'open') emptyTitle.textContent = 'На этот день нет задач в работе';
     else if (selectedDate) emptyTitle.textContent = 'На этот день задач нет';
     else if (status === 'done') emptyTitle.textContent = 'Выполненных задач пока нет';
     else if (status === 'open') emptyTitle.textContent = 'Задач в работе нет';
@@ -421,12 +493,14 @@ function taskCount(count) {
 
 function openEditor(task) {
   editingTask = task;
+  editMessage.textContent = '';
   editForm.elements.title.value = task.title;
   editForm.elements.title.setCustomValidity('');
   writePlanDate(editForm, task.date);
   editForm.elements.time.value = task.time;
   editForm.elements.estimate.value = task.estimate ?? '';
   editForm.elements.icon.value = task.icon;
+  editForm.elements.notes.value = task.notes;
   updatePlanFields(editForm);
   editDialog.showModal();
   editForm.elements.title.select();
@@ -438,6 +512,7 @@ function readPlan(editor) {
     time: editor.elements.time.value,
     estimate: editor.elements.estimate.value,
     icon: editor.elements.icon.value,
+    notes: editor.elements.notes?.value ?? '',
   };
 }
 
@@ -524,8 +599,10 @@ function findRow(id) {
 }
 
 function removeRow(row) {
+  const group = row.closest('.task-group');
   function finish() {
     row.remove();
+    if (group && !group.querySelector('.task')) group.remove();
     updateListVisibility();
   }
 
