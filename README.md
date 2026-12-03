@@ -30,6 +30,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 - Сверил поведение быстрого ввода, выполнения и фильтров с открытой спецификацией. [TodoMVC](https://github.com/tastejs/todomvc/blob/master/app-spec.md)
 - Сравнил подход к необязательным сведениям о задачах. [todo.txt](https://github.com/todotxt/todo.txt)
+- Сопоставил сценарии выбора времени начала и оценки длительности. [Super Productivity](https://github.com/super-productivity/super-productivity/blob/master/docs/wiki/4.04-Schedule-View.md)
 - Проверил, как браузер передаёт изменения хранилища между вкладками. [MDN Web Storage API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API/Using_the_Web_Storage_API)
 
 Код приложения реализован для этого задания. Из внешних ресурсов в репозитории используется шрифт Onest под SIL Open Font License. [Onest](https://github.com/google/fonts/tree/main/ofl/onest) · [Лицензия](assets/OFL-Onest.txt).

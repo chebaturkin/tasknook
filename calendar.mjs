@@ -1,5 +1,6 @@
 const dayLong = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' });
 const dayShort = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' });
+const dayWithYear = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', year: 'numeric' });
 const weekday = new Intl.DateTimeFormat('ru', { weekday: 'short' });
 const year = new Intl.DateTimeFormat('ru', { year: 'numeric' });
 
@@ -24,6 +25,7 @@ export function startOfWeek(date) {
 }
 
 export function formatDay(date, short = false) {
+  if (short && date.getFullYear() !== new Date().getFullYear()) return dayWithYear.format(date);
   return (short ? dayShort : dayLong).format(date);
 }
 

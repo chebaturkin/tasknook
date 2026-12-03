@@ -47,7 +47,7 @@ let tasks = [];
 let status = 'all';
 let selectedDate = '';
 let week = startOfWeek(new Date());
-let editingId = '';
+let editingTask = null;
 let deletedTask = null;
 let resultsAnimation;
 
@@ -195,11 +195,14 @@ editForm.addEventListener('submit', (event) => {
   }
 
   refreshFromStorage();
-  const next = editTask(tasks, editingId, { title, ...readPlan(editForm) });
-  const task = next.find(({ id }) => id === editingId);
-  if (task) {
-    updateTasks(next, (storage) => saveTaskDetails(storage, task));
-    makeVisible(task);
+  const task = tasks.find(({ id }) => id === editingTask.id);
+  const draft = { title, ...readPlan(editForm) };
+  const changed = Object.entries(draft).filter(([field, value]) => value !== String(editingTask[field] ?? ''));
+  if (task && changed.length) {
+    const next = editTask(tasks, task.id, { ...task, ...Object.fromEntries(changed) });
+    const updated = next.find(({ id }) => id === task.id);
+    updateTasks(next, (storage) => saveTaskDetails(storage, updated));
+    makeVisible(updated);
     renderView();
     announcement.textContent = 'Изменения задачи сохранены.';
   }
@@ -209,16 +212,24 @@ editForm.addEventListener('submit', (event) => {
 document.querySelector('#close-editor').addEventListener('click', () => editDialog.close());
 document.querySelector('#cancel-editor').addEventListener('click', () => editDialog.close());
 editDialog.addEventListener('close', () => {
-  const row = findRow(editingId);
+  const row = editingTask && findRow(editingTask.id);
   (row?.querySelector('.task__edit') ?? input).focus();
-  editingId = '';
+  editingTask = null;
 });
 
 function selectDay(key) {
+  setSelectedDate(key);
+  renderView({ animate: true });
+}
+
+function setSelectedDate(key) {
+  const draft = readPlan(form);
+  const hasDraft = input.value.trim() || draft.date !== selectedDate || draft.time || draft.estimate;
   selectedDate = key;
+  if (hasDraft) return;
+
   form.elements.date.value = key;
   updatePlanFields(form);
-  renderView({ animate: true });
 }
 
 function shiftWeek(days) {
@@ -235,9 +246,7 @@ function shiftWeek(days) {
 function makeVisible(task) {
   if ((status === 'done' && !task.done) || (status === 'open' && task.done)) status = 'all';
   if (selectedDate && task.date !== selectedDate) {
-    selectedDate = task.date;
-    form.elements.date.value = selectedDate;
-    updatePlanFields(form);
+    setSelectedDate(task.date);
     if (selectedDate) week = startOfWeek(fromDateKey(selectedDate));
   }
   if (!selectTasks([task], { query: search.value }).length) search.value = '';
@@ -374,7 +383,7 @@ function taskCount(count) {
 }
 
 function openEditor(task) {
-  editingId = task.id;
+  editingTask = task;
   editForm.elements.title.value = task.title;
   editForm.elements.title.setCustomValidity('');
   editForm.elements.date.value = task.date;
