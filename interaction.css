@@ -47,7 +47,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   font-weight: 660;
   pointer-events: none;
 }
-.task__swipe-lane span { visibility: hidden; }
+.task__swipe-lane > span { visibility: hidden; }
 .task[data-swipe='check'] .task__swipe-lane { background: var(--color-selected); }
 .task[data-swipe='check'] .task__swipe-status { visibility: visible; margin-left: 1.5rem; }
 .task[data-swipe='remove'] .task__swipe-lane { background: var(--color-danger-surface); }
@@ -61,14 +61,15 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   padding-inline: 0.25rem;
   border: 0;
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  background: var(--color-danger-hover);
+  background: var(--color-danger-surface);
   color: var(--color-danger-ink);
   font-size: var(--text-ui);
   font-weight: 680;
 }
 .task__swipe-delete:focus-visible { outline-offset: -3px; }
-.task { touch-action: pan-y pinch-zoom; }
-.task[data-swipe-dragging], .task[data-swipe-open] { overflow: hidden; }
+.task { touch-action: pan-y pinch-zoom; -webkit-tap-highlight-color: transparent; }
+.task:is([data-swipe-dragging], [data-swipe-open], [data-swipe-settling]) { overflow: hidden; }
+.task:is([data-swipe-dragging], [data-swipe-open]) .task__edit { opacity: 0; pointer-events: none; }
 .task__surface {
   position: relative;
   isolation: isolate;
@@ -79,7 +80,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   border-radius: inherit;
   background: var(--color-page);
   transform: translateX(var(--swipe-x, 0px));
-  transition: background-color var(--motion-fast), transform var(--motion-normal) var(--ease-spring);
+  transition: background-color var(--motion-fast), transform var(--motion-normal) var(--ease);
 }
 .task[data-swipe-dragging] .task__surface { transition: none; user-select: none; }
 .task__surface::before {
@@ -101,6 +102,23 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
 }
 
 /* Header and quick entry */
+.mascot-button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.mascot-button:active { opacity: 0.82; }
+.mascot-button[data-greeted] .mascot__arm--right { transform: rotate(-82deg); }
+.page-header[data-empty='true'] .mascot-stage { position: relative; }
+.page-header[data-empty='true'] .mascot-line {
+  position: absolute;
+  inset-inline: calc(50% + var(--space-2)) 0;
+}
+.page-header[data-empty='true'] .mascot-stage--speaking .page-header__mascot { translate: calc(-1 * var(--space-6)) 0; }
+
 .mascot-stage {
   display: flex;
   align-items: center;
@@ -528,7 +546,7 @@ body:has(.guide[data-mode='docking']) .mascot-stage { visibility: hidden; }
   top: 0;
   left: 0;
   display: grid;
-  pointer-events: none;
+  pointer-events: auto;
   transition: transform var(--motion-settle) cubic-bezier(0.31, 0.91, 0.35, 1);
 }
 .guide-pointer .mascot__jump { animation: mascot-note 480ms var(--ease); }

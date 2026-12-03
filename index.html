@@ -27,7 +27,7 @@
       <header class="page-header">
         <h1 class="visually-hidden">Твой Задачник</h1>
         <div class="mascot-stage" id="mascot-stage">
-          <span class="page-header__mascot" data-mascot aria-hidden="true"></span>
+          <button class="page-header__mascot mascot-button" type="button" aria-label="Поговорить с Рыжиком" data-mascot></button>
           <p id="mascot-line" class="mascot-line" role="status"></p>
         </div>
         <aside class="progress" aria-labelledby="progress-heading">
@@ -192,16 +192,17 @@
     </dialog>
 
     <div id="guide-spotlight" class="guide-spotlight" aria-hidden="true" hidden><span class="guide-spotlight__window"></span></div>
-    <div id="guide-pointer" class="guide-pointer" data-mascot aria-hidden="true" hidden></div>
+    <button id="guide-pointer" class="guide-pointer mascot-button" type="button" data-mascot aria-label="Поздороваться с Рыжиком" hidden></button>
     <dialog id="guide-dialog" class="guide" aria-labelledby="guide-title" aria-describedby="guide-text">
       <div class="guide__scene">
         <button type="button" class="close-button" id="guide-skip" aria-label="Пропустить обучение"><span aria-hidden="true"></span></button>
-        <div class="guide__mascot" id="guide-mascot" data-mascot aria-hidden="true"></div>
+        <button class="guide__mascot mascot-button" id="guide-mascot" type="button" data-mascot aria-label="Поздороваться с Рыжиком"></button>
         <div class="guide__story">
           <span class="guide__step" id="guide-step"></span>
           <h2 id="guide-title" tabindex="-1"></h2>
           <p id="guide-text" aria-live="polite"></p>
         </div>
+        <p id="guide-greeting" class="visually-hidden" role="status"></p>
         <div id="guide-practice" hidden>
           <ul id="guide-practice-list" class="task-group__rows" aria-label="Тренировка свайпов"></ul>
           <button type="button" id="guide-practice-delete" class="guide__alternative" hidden>Показать корзину</button>

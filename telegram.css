@@ -1,4 +1,5 @@
 .telegram-mini-app {
+  overscroll-behavior-y: contain;
   --mini-top: max(var(--telegram-top, 0px), env(safe-area-inset-top, 0px));
   --mini-right: max(var(--telegram-right, 0px), env(safe-area-inset-right, 0px));
   --mini-bottom: max(var(--telegram-bottom, 0px), env(safe-area-inset-bottom, 0px));

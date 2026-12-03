@@ -49,6 +49,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   const undoToast = document.querySelector('#undo-toast');
   const dialog = document.querySelector('#guide-dialog');
   const guideMascot = document.querySelector('#guide-mascot');
+  const greeting = document.querySelector('#guide-greeting');
   const spotlight = document.querySelector('#guide-spotlight');
   const opening = spotlight.firstElementChild;
   const guideRegions = [...workspace.children];
@@ -81,6 +82,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   const replayToggle = document.querySelector('#replay-toggle');
   const replayOptions = document.querySelector('#replay-options');
   const stage = document.querySelector('#mascot-stage');
+  const hostMascot = stage.querySelector('.page-header__mascot');
   const pose = stage.querySelector('.mascot__jump');
   const eyes = stage.querySelector('.mascot__eyes');
   const hand = stage.querySelector('.mascot__arm--right');
@@ -104,6 +106,11 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   let lastMotion = 0;
   let mascotMotion;
   let expressionMotion;
+  let lessonHop;
+  let greetingActor;
+  let greetingTimer;
+  let greetedAt = 0;
+  let reply = 0;
   let addCount = 0;
   let lastCount = 0;
 
@@ -128,6 +135,8 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     if (!replaying && (hasSeen() || document.activeElement?.matches('input, textarea, select'))) return;
     clearTimeout(entranceTimer);
     docking?.cancel();
+    lessonHop?.cancel();
+    clearGreeting();
     clearLine();
     returnFocus = replaying ? replayToggle : document.activeElement;
     previousDate = getSelectedDate();
@@ -171,15 +180,25 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   function anchorMascot(rect) {
     const size = 48;
     const width = document.documentElement.clientWidth;
-    const safeTop = parseFloat(getComputedStyle(document.body).paddingTop);
-    if (rect.right < width - size - 13) {
+    const body = getComputedStyle(document.body);
+    const safeTop = parseFloat(body.paddingTop);
+    const rightEdge = width - parseFloat(body.paddingRight);
+    if (rect.right < rightEdge - size - 13) {
       return { x: rect.right + 7, y: Math.max(safeTop + 4, rect.top + (rect.height - size) / 2), size };
     }
-    return {
-      x: Math.max(8, Math.min(rect.right - size, width - size - 5)),
-      y: Math.max(safeTop + 4, rect.top - size - 4),
-      size,
-    };
+    const x = Math.max(8, Math.min(rect.right - size, rightEdge - size - 5));
+    const above = rect.top - size - 4;
+    if (above >= safeTop + 4) return { x, y: above, size };
+
+    const below = rect.bottom + 5;
+    const limit = dialog.dataset.mode === 'coach' ? dialog.getBoundingClientRect().top : innerHeight;
+    if (below + size < limit) return { x, y: below, size };
+    return actionMascotAnchor();
+  }
+
+  function actionMascotAnchor() {
+    const actions = next.parentElement.getBoundingClientRect();
+    return { x: actions.left, y: actions.top + (actions.height - 48) / 2, size: 48 };
   }
 
   async function dockMascot() {
@@ -291,7 +310,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
         openingBounds = nextBounds;
       }
     }
-    const { x, y } = anchorMascot(rect);
+    const { x, y } = highlighted ? anchorMascot(rect) : actionMascotAnchor();
     pointer.hidden = false;
     pointer.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
     pointer.classList.toggle('guide-pointer--pushed', ready);
@@ -369,6 +388,8 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     const interruptedIntro = ['intro', 'docking'].includes(dialog.dataset.mode);
     markSeen();
     docking?.cancel();
+    lessonHop?.cancel();
+    clearGreeting();
     docking = null;
     delete dialog.dataset.mode;
     spotlight.hidden = true;
@@ -443,7 +464,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     line.textContent = '';
   }
 
-  function react(message, mood = 'hop') {
+  function react(message, mood = 'hop', direct = false) {
     if (dialog.open) return;
     if (!reducedMotion.matches && Date.now() - lastMotion > 240) {
       lastMotion = Date.now();
@@ -478,13 +499,54 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
         ], { duration: 210, easing: 'ease-in-out' });
       }
     }
-    if (!message || Date.now() - lastLine < 6000) return;
+    if (!message || (!direct && Date.now() - lastLine < 6000)) return;
 
     lastLine = Date.now();
     clearLine();
     line.textContent = message;
     stage.classList.add('mascot-stage--speaking');
     lineTimer = setTimeout(clearLine, 4400);
+  }
+
+  hostMascot.addEventListener('click', () => {
+    if (Date.now() - greetedAt < 480) return;
+    greetedAt = Date.now();
+    const lines = [
+      'Я тут. Начнём с одного дела?',
+      'На связи. Лапы на месте.',
+      'Одну минуту. Ищу карандаш.',
+      'Список под присмотром.',
+    ];
+    react(lines[reply % lines.length], 'nod', true);
+    reply += 1;
+  });
+
+  function clearGreeting() {
+    clearTimeout(greetingTimer);
+    greetingActor?.removeAttribute('data-greeted');
+    greeting.textContent = '';
+  }
+
+  for (const actor of [guideMascot, pointer]) {
+    actor.addEventListener('click', () => {
+      if (!dialog.open || dialog.dataset.mode === 'docking') return;
+      clearGreeting();
+      lessonHop?.cancel();
+      greetingActor = actor;
+      const still = reducedMotion.matches;
+      greeting.textContent = still ? 'Рыжик машет лапой.' : 'Рыжик подпрыгнул.';
+      greetingTimer = setTimeout(clearGreeting, 950);
+      if (still) {
+        actor.dataset.greeted = '';
+        return;
+      }
+      lessonHop = actor.querySelector('.mascot__jump').animate([
+        { translate: '0 0', scale: '1' },
+        { translate: '0 -11px', scale: '0.97 1.06', offset: 0.42 },
+        { translate: '0 1px', scale: '1.035 0.95', offset: 0.76 },
+        { translate: '0 0', scale: '1' },
+      ], { duration: 390, easing: 'cubic-bezier(.21,.78,.32,1)' });
+    });
   }
 
   function reactToAdd(remaining, icon) {

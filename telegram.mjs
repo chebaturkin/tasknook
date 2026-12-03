@@ -55,6 +55,7 @@ function setupClient(client) {
   if (client.isVersionAtLeast('6.10')) client.setHeaderColor(paper);
   if (client.isVersionAtLeast('6.1')) client.setBackgroundColor?.(paper);
   if (client.isVersionAtLeast('7.10')) client.setBottomBarColor?.(paper);
+  if (client.isVersionAtLeast('7.7')) client.disableVerticalSwipes?.();
 
   client.ready();
   client.expand();
