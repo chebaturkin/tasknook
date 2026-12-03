@@ -1,33 +1,42 @@
-import { createPanelDisclosure } from './disclosures.mjs';
+import { animatePanelEntry, createPanelDisclosure } from './disclosures.mjs';
 
 export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v5';
 
 const steps = [
   {
     title: 'Привет, я Рыжик',
-    text: 'Это тестовый проект Тимофея Чебатуркина. Я тут помогаю доводить дела до галочки.',
+    text: 'Тимофей Чебатуркин сделал этот задачник, а я здесь слежу за галочками. Давай покажу, где что.',
+    button: 'Начать обучение',
   },
   {
-    title: 'Когда сделать?',
-    text: 'Нажми «Запланировать». Там дата и время.',
+    title: 'Запишем на потом?',
+    text: 'Если у дела есть срок, открой план. Там можно выбрать день и время.',
     target: '#composer-plan summary',
-    action: 'Дата и время здесь.',
+    button: 'Открыть план',
+    action: 'Сюда вернёшься, когда захочешь назначить срок.',
+    next: 'К календарю',
   },
   {
-    title: 'Дела на день',
-    text: 'Нажми на дату. Останутся дела на этот день.',
+    title: 'Что у нас на этот день?',
+    text: 'Ткни в любую дату, и я покажу дела на этот день.',
     target: '#calendar-viewport',
-    action: 'Показываю выбранный день.',
+    button: 'Выбрать день',
+    action: 'Вот список на выбранный день. К общему списку вернёт кнопка «Все дни».',
+    next: 'К отметке',
   },
   {
-    title: 'Поставь галочку',
-    text: 'Нажми на название или галочку в учебной строке.',
-    action: 'Галочка на месте. Как раз вовремя для кактуса.',
+    title: 'Кактус можно вычеркнуть',
+    text: 'Нажми на название или галочку. Кактус считается политым.',
+    button: 'Отметить задачу',
+    action: 'Готово. Кактус возражений не имеет.',
+    next: 'К меню задачи',
   },
   {
-    title: 'Действия по нажатию',
-    text: 'Удержи строку или нажми «…» справа. Выбери «Удалить».',
-    action: 'Учебное дело закрыто. В своём списке удаление можно отменить.',
+    title: 'А теперь уберём задачу',
+    text: 'Нажми на значок справа и выбери «Удалить».',
+    button: 'Открыть меню',
+    action: 'В своём списке удаление можно отменить. Ну что, к делам?',
+    next: 'К моим задачам',
   },
 ];
 
@@ -44,7 +53,10 @@ const lastLines = [
 
 export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPreview, getSelectedDate, restoreDate }) {
   const root = document.documentElement;
-  const sceneDuration = parseFloat(getComputedStyle(root).getPropertyValue('--motion-scene')) || 640;
+  const style = getComputedStyle(root);
+  const sceneDuration = parseFloat(style.getPropertyValue('--motion-scene')) || 480;
+  const easing = style.getPropertyValue('--ease').trim();
+  const popupDuration = parseFloat(style.getPropertyValue('--motion-normal')) || 200;
   const workspace = document.querySelector('.workspace');
   const undoToast = document.querySelector('#undo-toast');
   const dialog = document.querySelector('#guide-dialog');
@@ -55,21 +67,27 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   const guideRegions = [...workspace.children];
   const entryRow = document.querySelector('.composer__row');
   const calendarHeader = document.querySelector('.calendar__header');
-  const pointer = document.querySelector('#guide-pointer');
   const practice = document.querySelector('#guide-practice');
   const practiceList = document.querySelector('#guide-practice-list');
   const plan = document.querySelector('#composer-plan');
+  const planToggle = plan.querySelector('summary');
+  const planFields = plan.querySelector('.plan-fields');
+  const planIcons = plan.querySelector('.icon-field');
   const calendar = document.querySelector('#week-days');
   const practiceRow = document.querySelector('#task-template').content.firstElementChild.cloneNode(true);
   const practiceCheck = practiceRow.querySelector('.task__toggle');
   practiceRow.querySelector('.task__title').textContent = 'Полить кактус';
   const practiceButton = practiceRow.querySelector('.task__edit');
   practiceButton.setAttribute('aria-label', 'Действия с учебной задачей');
+  const practiceIcon = practiceButton.querySelector('.task__icon');
+  practiceIcon.dataset.icon = 'cup';
+  practiceIcon.hidden = false;
   practiceCheck.setAttribute('aria-label', 'Отметить учебную задачу');
   practiceList.append(practiceRow);
   const title = document.querySelector('#guide-title');
   const text = document.querySelector('#guide-text');
   const indicator = document.querySelector('#guide-step');
+  const story = title.parentElement;
   const next = document.querySelector('#guide-next');
   const back = document.querySelector('#guide-back');
   const replay = document.querySelector('#replay');
@@ -85,6 +103,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   let step = 0;
   let previousDate = '';
   let previousPlanOpen = false;
+  let previousScroll = 0;
   let attemptedPlan = false;
   let attemptedDate = false;
   let frame = 0;
@@ -95,16 +114,12 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   let highlighted;
   let returnFocus;
   let docking;
-  let entranceTimer;
   let lineTimer;
   let lastLine = 0;
   let lastMotion = 0;
   let mascotMotion;
   let expressionMotion;
   let lessonHop;
-  let pointerRide;
-  let pointerTarget;
-  let greetingActor;
   let greetingTimer;
   let greetedAt = 0;
   let reply = 0;
@@ -130,22 +145,19 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   function start(replaying = false) {
     if (document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) return;
     if (!replaying && (hasSeen() || document.activeElement?.matches('input, textarea, select'))) return;
-    clearTimeout(entranceTimer);
     docking?.cancel();
     lessonHop?.cancel();
-    pointerRide?.cancel();
-    pointerTarget = null;
     clearGreeting();
     clearLine();
     returnFocus = replaying ? replayToggle : document.activeElement;
     previousDate = getSelectedDate();
     previousPlanOpen = plannerDisclosure.isOpen;
+    previousScroll = window.scrollY;
     attemptedPlan = false;
     attemptedDate = false;
     practiceCheck.checked = false;
     practiceRow.hidden = false;
     window.scrollTo({ top: 0, behavior: 'instant' });
-    root.classList.remove('intro-reveal');
     root.classList.add('intro-stage');
     workspace.inert = true;
     undoToast.inert = true;
@@ -157,96 +169,58 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     title.focus({ preventScroll: true });
   }
 
-  function revealWorkspace(docking = false) {
+  function revealWorkspace() {
     root.classList.remove('intro-stage');
-    workspace.inert = docking;
-    undoToast.inert = docking;
-    if (reducedMotion.matches) return;
-    root.classList.add('intro-reveal');
-    entranceTimer = setTimeout(() => root.classList.remove('intro-reveal'), 780);
+    workspace.inert = false;
+    if (!reducedMotion.matches) {
+      workspace.animate([{ opacity: 0 }, { opacity: 1 }], { duration: popupDuration, easing });
+    }
   }
 
   function setGuideRegion(target) {
     for (const region of guideRegions) {
       const current = Boolean(target && region.contains(target));
-      region.classList.toggle('guide-region', current);
       region.inert = Boolean(target) && !current;
     }
-    entryRow.inert = Boolean(target && plan.contains(target));
+    const teachingPlan = Boolean(target && plan.contains(target));
+    entryRow.inert = teachingPlan;
+    planIcons.inert = teachingPlan;
     calendarHeader.inert = Boolean(target && calendar.closest('.calendar').contains(target));
   }
 
-  function anchorMascot(rect) {
-    const size = 48;
-    const width = document.documentElement.clientWidth;
-    const body = getComputedStyle(document.body);
-    const safeTop = parseFloat(body.paddingTop);
-    const rightEdge = width - parseFloat(body.paddingRight);
-    if (rect.right < rightEdge - size - 13) {
-      return { x: rect.right + 7, y: Math.max(safeTop + 4, rect.top + (rect.height - size) / 2), size };
-    }
-    const x = Math.max(8, Math.min(rect.right - size, rightEdge - size - 5));
-    const above = rect.top - size - 4;
-    if (above >= safeTop + 4) return { x, y: above, size };
-
-    const below = rect.bottom + 5;
-    const limit = dialog.dataset.mode === 'coach' ? dialog.getBoundingClientRect().top : innerHeight;
-    if (below + size < limit) return { x, y: below, size };
-    return actionMascotAnchor();
-  }
-
-  function actionMascotAnchor() {
-    const actions = next.parentElement.getBoundingClientRect();
-    return { x: actions.left, y: actions.top + (actions.height - 48) / 2, size: 48 };
-  }
-
-  async function dockMascot() {
+  function beginCoach() {
     if (dialog.dataset.mode !== 'intro') return;
     const source = guideMascot.getBoundingClientRect();
-    const destination = anchorMascot(plan.querySelector('summary').getBoundingClientRect());
-    dialog.dataset.mode = 'docking';
-    revealWorkspace(true);
-
-    if (!reducedMotion.matches && source.width) {
-      const x = destination.x + (destination.size - source.width) / 2 - source.x;
-      const y = destination.y + (destination.size - source.height) / 2 - source.y;
-      const scale = destination.size / source.width;
-      docking = guideMascot.animate([
-        { transform: 'translate(0, 0) scale(1)' },
-        { transform: 'translate(' + x * 0.3 + 'px, ' + (y * 0.3 - 25) + 'px) scale(0.94) rotate(-8deg)', offset: 0.3 },
-        { transform: 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')' },
-      ], { duration: sceneDuration, easing: 'cubic-bezier(.36,.1,.25,1)', fill: 'forwards' });
-      try {
-        await docking.finished;
-      } catch {
-        return;
-      }
-    }
-
-    if (!dialog.open || dialog.dataset.mode !== 'docking') return;
-    docking?.cancel();
-    docking = null;
     dialog.dataset.mode = 'coach';
-    workspace.inert = false;
+    revealWorkspace();
     step = 1;
-    const active = document.activeElement;
-    renderStep(active === document.body || dialog.contains(active));
+    renderStep();
+    if (reducedMotion.matches || !source.width) return;
+
+    const target = guideMascot.getBoundingClientRect();
+    const x = source.left + (source.width - target.width) / 2 - target.left;
+    const y = source.top + (source.height - target.height) / 2 - target.top;
+    dialog.dataset.arriving = '';
+    docking = guideMascot.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${source.width / target.width})` },
+      { transform: 'none' },
+    ], { duration: sceneDuration, easing });
+    const arrived = () => { delete dialog.dataset.arriving; };
+    docking.finished.then(arrived, arrived);
   }
 
-  function renderStep(takeFocus = true) {
+  function renderStep() {
     const current = steps[step];
-    highlighted?.classList.remove('guide-target');
+    if (taskMenu.row === practiceRow) taskMenu.close(false);
     highlighted = current.target ? document.querySelector(current.target) : null;
-    highlighted?.classList.add('guide-target');
     if (step) setGuideRegion(highlighted ?? practice);
-    indicator.textContent = step ? step + ' / ' + (steps.length - 1) : '';
+    indicator.textContent = step ? step + ' из ' + (steps.length - 1) : '';
     title.textContent = current.title;
     text.textContent = current.text;
     back.hidden = step <= 1;
     practice.hidden = step < 3;
-    next.textContent = step === 0 ? 'Покажи' : step === steps.length - 1 ? 'Начать' : 'Дальше';
+    next.textContent = current.button;
     ready = step === 0;
-    next.disabled = !ready;
     if (step === 1 && plannerDisclosure.isOpen) {
       attemptedPlan = true;
       plannerDisclosure.setOpen(false, { animate: false });
@@ -257,27 +231,28 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     }
     practiceRow.dataset.practiceTask = step === 4 ? 'ready' : 'locked';
     practiceButton.hidden = step !== 4;
-    if (step === 3 || step === 4) {
+    if (step >= 3) {
       practiceCheck.checked = step === 4;
       practiceRow.hidden = false;
+      practiceRow.classList.remove('task--just-done');
     }
-    if (taskMenu.row === practiceRow) taskMenu.close(false);
 
-    if (step && takeFocus) title.focus({ preventScroll: true });
-    if (highlighted && takeFocus) {
+    if (!step) return;
+    title.focus({ preventScroll: true });
+    if (highlighted) {
       const area = highlighted.getBoundingClientRect();
-      const usableTop = parseFloat(getComputedStyle(document.body).paddingTop) + 10;
-      if (area.top < usableTop || area.bottom > dialog.getBoundingClientRect().top - 14) {
-        window.scrollBy({ top: area.top - usableTop - 12, behavior: 'instant' });
+      if (area.top < visibleTop() || area.bottom > dialog.getBoundingClientRect().top - 12) {
+        window.scrollBy({ top: area.top - visibleTop() - 12, behavior: 'instant' });
       }
     }
     scheduleSpotlight();
+    animatePanelEntry(story, reducedMotion);
   }
 
   function allowNext() {
     if (ready) return;
     ready = true;
-    next.disabled = false;
+    next.textContent = steps[step].next;
     text.textContent = steps[step].action;
     scheduleSpotlight();
   }
@@ -286,52 +261,40 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     if (frame || !dialog.open || dialog.dataset.mode !== 'coach') return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      if (!dialog.open || dialog.dataset.mode !== 'coach') return;
-      positionSpotlight();
+      if (dialog.open && dialog.dataset.mode === 'coach') positionSpotlight();
     });
   }
 
+  function visibleTop() {
+    return (window.visualViewport?.offsetTop ?? 0) + Math.max(8, parseFloat(getComputedStyle(document.body).paddingTop));
+  }
+
   function positionSpotlight() {
-    const target = highlighted ?? practice;
-    const rect = target.getBoundingClientRect();
     spotlight.hidden = false;
-    spotlight.classList.toggle('guide-spotlight--practice', !highlighted);
-    if (highlighted) {
-      const left = Math.round(Math.max(0, rect.left - 5));
-      const top = Math.round(Math.max(0, rect.top - 5));
-      const width = Math.round(Math.min(document.documentElement.clientWidth - left, rect.width + 10));
-      const height = Math.max(0, Math.round(Math.min(innerHeight - top, rect.height + 10)));
-      const nextBounds = [left, top, width, height].join(' ');
-      if (nextBounds !== openingBounds) {
-        opening.style.width = width + 'px';
-        opening.style.height = height + 'px';
-        opening.style.transform = 'translate(' + left + 'px, ' + top + 'px)';
-        openingBounds = nextBounds;
-      }
-    }
-    const { x, y } = highlighted ? anchorMascot(rect) : actionMascotAnchor();
-    const before = !pointer.hidden && pointerTarget !== target && !reducedMotion.matches ?
-      pointer.getBoundingClientRect() : null;
-    pointerTarget = target;
-    pointer.hidden = false;
-    pointer.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
-    pointer.classList.toggle('guide-pointer--pushed', ready);
-    if (before) {
-      pointerRide?.cancel();
-      const dx = before.left - x;
-      const dy = before.top - y;
-      if (Math.hypot(dx, dy) < 10) return;
-      pointerRide = pointer.animate([
-        { translate: dx + 'px ' + dy + 'px' },
-        { translate: dx * 0.48 + 'px ' + (dy * 0.48 - 12) + 'px', offset: 0.53 },
-        { translate: '0px 0px' },
-      ], { duration: 380, easing: 'cubic-bezier(.27,.69,.36,1)' });
-    }
+    opening.hidden = !highlighted;
+    if (!highlighted) return;
+    const rect = highlighted.getBoundingClientRect();
+    const includeFields = step === 1 && plannerDisclosure.isOpen && ready;
+    const fields = includeFields ? planFields.getBoundingClientRect() : rect;
+    const left = Math.max(0, Math.min(rect.left, fields.left) - 5);
+    const top = Math.max(visibleTop(), rect.top - 5);
+    const right = Math.min(document.documentElement.clientWidth, Math.max(rect.right, fields.right) + 5);
+    const planBottom = includeFields ? Math.min(fields.bottom, plan.getBoundingClientRect().bottom) : rect.bottom;
+    const bottom = Math.min(Math.max(rect.bottom, planBottom) + 5, dialog.getBoundingClientRect().top - 8);
+    opening.hidden = bottom <= top;
+    if (opening.hidden) return;
+    const bounds = [left, top, right - left, bottom - top].map(Math.round);
+    if (bounds.join(' ') === openingBounds) return;
+    openingBounds = bounds.join(' ');
+    opening.style.width = bounds[2] + 'px';
+    opening.style.height = bounds[3] + 'px';
+    opening.style.transform = `translate(${bounds[0]}px, ${bounds[1]}px)`;
   }
 
   window.addEventListener('scroll', scheduleSpotlight, { passive: true });
   window.addEventListener('resize', scheduleSpotlight);
   window.visualViewport?.addEventListener('resize', scheduleSpotlight);
+  window.visualViewport?.addEventListener('scroll', scheduleSpotlight);
   const spotlightObserver = new ResizeObserver(scheduleSpotlight);
   spotlightObserver.observe(plan);
   spotlightObserver.observe(dialog);
@@ -345,15 +308,19 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     action.focus({ preventScroll: true });
   });
 
-  plan.querySelector('summary').addEventListener('click', (event) => {
+  planToggle.addEventListener('click', (event) => {
     if (step !== 1 || dialog.dataset.mode !== 'coach') return;
     attemptedPlan = true;
     requestAnimationFrame(() => {
       if (step !== 1 || dialog.dataset.mode !== 'coach') return;
-      highlighted?.classList.remove('guide-target');
-      highlighted = plan;
-      setGuideRegion(plan);
       allowNext();
+      if (plannerDisclosure.isOpen) {
+        const overflow = planFields.getBoundingClientRect().bottom - dialog.getBoundingClientRect().top + 12;
+        const available = planToggle.getBoundingClientRect().top - visibleTop() - 12;
+        const shift = Math.min(overflow, available);
+        if (shift > 1) window.scrollBy({ top: shift, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+      }
+      scheduleSpotlight();
       if (!event.detail) next.focus({ preventScroll: true });
     });
   });
@@ -381,14 +348,20 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     next.focus({ preventScroll: true });
   }
 
-  next.addEventListener('click', () => {
-    if (!ready) return;
+  next.addEventListener('click', (event) => {
+    if (!ready) {
+      if (step === 1) planToggle.click();
+      if (step === 2) calendar.querySelector('[tabindex="0"]')?.click();
+      if (step === 3) practiceCheck.click();
+      if (step === 4) taskMenu.open(practiceRow, { keyboard: event.detail === 0 });
+      return;
+    }
     if (!step) {
-      dockMascot();
+      beginCoach();
     } else if (step === steps.length - 1) {
       dialog.close();
     } else {
-      if (step === 1 && attemptedPlan) plannerDisclosure.setOpen(previousPlanOpen, { animate: false });
+      if (step === 1) plannerDisclosure.setOpen(false, { animate: false });
       step += 1;
       renderStep();
     }
@@ -401,28 +374,25 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
 
   document.querySelector('#guide-skip').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
-    const interruptedIntro = ['intro', 'docking'].includes(dialog.dataset.mode);
+    const interruptedIntro = dialog.dataset.mode === 'intro';
     markSeen();
     docking?.cancel();
     lessonHop?.cancel();
-    pointerRide?.cancel();
-    pointerTarget = null;
     clearGreeting();
     docking = null;
     delete dialog.dataset.mode;
     spotlight.hidden = true;
     openingBounds = '';
-    pointer.hidden = true;
     setGuideRegion(null);
     undoToast.inert = false;
     practiceRow.classList.remove('task--just-done');
     if (taskMenu.row === practiceRow) taskMenu.close(false);
     if (attemptedPlan) plannerDisclosure.setOpen(previousPlanOpen, { animate: false });
     if (attemptedDate) restoreDate(previousDate);
-    highlighted?.classList.remove('guide-target');
     highlighted = null;
     document.body.classList.remove('guide-open');
     if (interruptedIntro) revealWorkspace();
+    window.scrollTo({ top: previousScroll, behavior: 'instant' });
 
     if (!returnFocus || document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) return;
     const active = document.activeElement;
@@ -445,7 +415,9 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   }
 
   function setReplayOpen(open, animate = true) {
-    replayDisclosure.setOpen(open, { animate });
+    if (open === replayDisclosure.isOpen) return;
+    replayDisclosure.setOpen(open, { animate: false });
+    if (open && animate) animatePanelEntry(replayOptions, reducedMotion);
     replayToggle.setAttribute('aria-expanded', String(open));
   }
 
@@ -542,31 +514,27 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
 
   function clearGreeting() {
     clearTimeout(greetingTimer);
-    greetingActor?.removeAttribute('data-greeted');
+    guideMascot.removeAttribute('data-greeted');
     greeting.textContent = '';
   }
 
-  for (const actor of [guideMascot, pointer]) {
-    actor.addEventListener('click', () => {
-      if (!dialog.open || dialog.dataset.mode === 'docking') return;
-      clearGreeting();
-      lessonHop?.cancel();
-      greetingActor = actor;
-      const still = reducedMotion.matches;
-      greeting.textContent = still ? 'Рыжик машет лапой.' : 'Рыжик подпрыгнул.';
-      greetingTimer = setTimeout(clearGreeting, 950);
-      if (still) {
-        actor.dataset.greeted = '';
-        return;
-      }
-      lessonHop = actor.querySelector('.mascot__jump').animate([
-        { translate: '0 0', scale: '1' },
-        { translate: '0 -11px', scale: '0.97 1.06', offset: 0.42 },
-        { translate: '0 1px', scale: '1.035 0.95', offset: 0.76 },
-        { translate: '0 0', scale: '1' },
-      ], { duration: 390, easing: 'cubic-bezier(.21,.78,.32,1)' });
-    });
-  }
+  guideMascot.addEventListener('click', () => {
+    if (!dialog.open) return;
+    clearGreeting();
+    lessonHop?.cancel();
+    greetingTimer = setTimeout(clearGreeting, 950);
+    if (reducedMotion.matches) {
+      greeting.textContent = 'Рыжик машет лапой.';
+      guideMascot.dataset.greeted = '';
+      return;
+    }
+    greeting.textContent = 'Рыжик подпрыгнул.';
+    lessonHop = guideMascot.querySelector('.mascot__jump').animate([
+      { translate: '0 0' },
+      { translate: '0 -9px', offset: 0.45 },
+      { translate: '0 0' },
+    ], { duration: 370, easing: 'ease-in-out' });
+  });
 
   function reactToAdd(remaining, icon) {
     addCount += 1;

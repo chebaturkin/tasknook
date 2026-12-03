@@ -145,12 +145,12 @@ input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 0.13rem;
+  gap: 0.15rem;
   min-width: 0;
   width: var(--day-width);
   flex: none;
   height: var(--day-height);
-  padding: 0.42rem 0.12rem 0.32rem;
+  padding: 0.32rem 0.12rem 0.74rem;
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   background: transparent;
@@ -158,12 +158,14 @@ input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
   scroll-snap-align: center;
   transition: height var(--motion-settle) var(--ease-spring), background-color var(--motion-normal), border-color var(--motion-normal), color var(--motion-normal), transform var(--motion-fast) var(--ease);
 }
-.calendar-day__weekday { color: var(--color-muted); font-size: var(--text-caption); transition: color var(--motion-normal); }
-.calendar-day__number { font-size: var(--text-heading); font-weight: 660; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.calendar-day__weekday { color: var(--color-muted); font-size: var(--text-caption); font-weight: 500; line-height: 1.12; transition: color var(--motion-normal); }
+.calendar-day__number { font-size: 1.16rem; font-weight: 650; line-height: 1.06; font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }
 .calendar-day__dot {
-  width: 0.24rem;
-  height: 0.24rem;
-  margin-top: 0.1rem;
+  position: absolute;
+  inset: auto auto 0.57rem 50%;
+  width: 0.23rem;
+  height: 0.23rem;
+  translate: -50% 0;
   border-radius: 0.2rem;
   background: transparent;
   transition: width 280ms var(--ease), background-color var(--motion-normal);
@@ -464,9 +466,8 @@ input::placeholder { color: var(--color-muted); }
   box-shadow: var(--shadow-raised);
   color: var(--color-text);
 }
-.edit-dialog[open] { animation: task-detail-in var(--motion-settle) var(--ease) both; }
 .edit-dialog::backdrop { background: var(--color-overlay); }
-.edit-dialog[open]::backdrop { animation: backdrop-in 190ms ease-out; }
+.edit-dialog[open]::backdrop { animation: backdrop-in var(--motion-normal) var(--ease); }
 .edit-dialog__header, .edit-dialog__footer { display: flex; align-items: center; gap: 0.54rem; }
 .edit-dialog__header { justify-content: space-between; margin-bottom: 0.55rem; }
 .edit-dialog__header h2 { margin: 0; font-size: var(--text-heading); letter-spacing: -0.04em; }

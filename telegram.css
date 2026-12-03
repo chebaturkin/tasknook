@@ -10,14 +10,14 @@
   padding: var(--mini-top) var(--mini-right) var(--mini-bottom) var(--mini-left);
 }
 
-.telegram-mini-app .guide:not([data-mode='intro'], [data-mode='docking']) {
+.telegram-mini-app .guide[data-mode='coach'] {
   right: max(0.625rem, var(--mini-right));
   bottom: max(0.625rem, var(--mini-bottom));
   max-width: calc(100% - var(--mini-left) - var(--mini-right) - 1.25rem);
   max-height: calc(100dvh - var(--mini-top) - var(--mini-bottom) - 1.25rem);
 }
 
-.telegram-mini-app .guide:is([data-mode='intro'], [data-mode='docking']) .guide__scene {
+.telegram-mini-app .guide[data-mode='intro'] .guide__scene {
   padding: max(3rem, var(--mini-top)) max(1.4rem, var(--mini-right))
     max(3rem, var(--mini-bottom)) max(1.4rem, var(--mini-left));
 }

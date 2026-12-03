@@ -54,7 +54,6 @@
   font-family: var(--typeface);
   overscroll-behavior: contain;
 }
-.planner-picker[open] { animation: planner-picker-in var(--motion-settle) var(--ease) both; }
 .planner-picker::backdrop { background: var(--color-overlay); }
 .planner-picker [hidden] { display: none !important; }
 .planner-picker button { box-sizing: border-box; font: inherit; color: inherit; cursor: pointer; }
@@ -222,9 +221,4 @@
   .planner-picker[open] { animation: none; }
   .planner-picker *, [data-plan-picker] { transition: none; }
   .planner-picker button:active, [data-plan-picker]:active:not(:disabled) { scale: none; }
-}
-
-@keyframes planner-picker-in {
-  from { opacity: 0.85; translate: 0 0.3rem; scale: 0.99; }
-  to { opacity: 1; translate: 0 0; scale: 1; }
 }

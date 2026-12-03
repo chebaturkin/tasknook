@@ -122,10 +122,12 @@ export function animatePanelEntry(panel, reducedMotion) {
   if (reducedMotion.matches || typeof panel.animate !== 'function') return;
 
   const style = getComputedStyle(panel);
-  const duration = parseFloat(style.getPropertyValue('--motion-fast')) || 140;
+  const duration = parseFloat(style.getPropertyValue('--motion-normal')) || 200;
+  const easing = style.getPropertyValue('--ease').trim() || 'ease-out';
+  const offset = style.getPropertyValue('--popup-offset').trim() || '0.3rem';
   const animation = panel.animate(
-    [{ opacity: 0.72, transform: 'scale(0.99)' }, { opacity: 1, transform: 'none' }],
-    { duration, easing: 'ease-out' },
+    [{ opacity: 0.55, translate: '0 ' + offset }, { opacity: 1, translate: 'none' }],
+    { duration, easing },
   );
   panelEntries.set(panel, animation);
 

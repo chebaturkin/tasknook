@@ -28,20 +28,25 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
     const body = getComputedStyle(document.body);
     const leftEdge = (viewport?.offsetLeft ?? 0) + Math.max(8, parseFloat(body.paddingLeft));
     const topEdge = (viewport?.offsetTop ?? 0) + Math.max(8, parseFloat(body.paddingTop));
-    const rightEdge = (viewport?.offsetLeft ?? 0) + (viewport?.width ?? innerWidth) -
+    const rightEdge = (viewport?.offsetLeft ?? 0) + (viewport?.width ?? document.documentElement.clientWidth) -
       Math.max(8, parseFloat(body.paddingRight));
     const bottomEdge = (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) -
       Math.max(8, parseFloat(body.paddingBottom));
+    const coach = activeRow.closest('#guide-dialog');
+    const aboveCoach = coach ? coach.getBoundingClientRect().top - 8 : 0;
+    const practiceFits = aboveCoach - topEdge >= 54;
+    const limit = practiceFits ? aboveCoach : bottomEdge;
     dialog.style.maxWidth = Math.max(0, rightEdge - leftEdge) + 'px';
-    dialog.style.maxHeight = Math.max(0, bottomEdge - topEdge) + 'px';
+    dialog.style.maxHeight = Math.max(0, limit - topEdge) + 'px';
     const width = dialog.offsetWidth;
     const height = dialog.offsetHeight;
     const below = rect.bottom + 5;
     const above = rect.top - height - 5;
-    const useAbove = below + height > bottomEdge && above >= topEdge;
+    const useAbove = practiceFits || (below + height > bottomEdge && above >= topEdge);
+    const top = practiceFits ? aboveCoach - height : useAbove ? above : below;
     dialog.dataset.side = useAbove ? 'above' : 'below';
     dialog.style.left = Math.max(leftEdge, Math.min(rect.right - width, rightEdge - width)) + 'px';
-    dialog.style.top = Math.max(topEdge, Math.min(useAbove ? above : below, bottomEdge - height)) + 'px';
+    dialog.style.top = Math.max(topEdge, Math.min(top, limit - height)) + 'px';
   }
 
   function schedulePosition() {
@@ -75,7 +80,7 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
     if (!dialog.open && anchor) release(true);
   });
 
-  function open(row, { last = false } = {}) {
+  function open(row, { last = false, keyboard = false } = {}) {
     const button = row.querySelector('.task__edit');
     if (!button || button.hidden || !isAvailable(row)) return;
     if (activeRow === row && dialog.open) return;
@@ -88,6 +93,7 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
     const checked = row.querySelector('.task__toggle').checked;
     toggleLabel.textContent = checked ? 'Вернуть в работу' : 'Отметить выполненной';
     details.hidden = row.hasAttribute('data-practice-task');
+    dialog.toggleAttribute('data-keyboard', keyboard);
     dialog.show();
     position();
     const visible = items();
@@ -160,7 +166,7 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
     if (!row) return;
     if (event.target.closest('.task__edit')) {
       if (row === activeRow) close();
-      else open(row);
+      else open(row, { keyboard: event.detail === 0 });
     } else if (row === activeRow && event.target.closest('.task__label')) {
       event.preventDefault();
       close();
@@ -187,7 +193,7 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
     const row = availableRow(button);
     if (!row) return;
     event.preventDefault();
-    open(row, { last: event.key === 'ArrowUp' });
+    open(row, { last: event.key === 'ArrowUp', keyboard: true });
   });
 
   dialog.addEventListener('keydown', (event) => {
@@ -195,6 +201,7 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
       close();
       return;
     }
+    dialog.setAttribute('data-keyboard', '');
     const visible = items();
     const current = visible.indexOf(document.activeElement);
     const target = {
@@ -208,5 +215,5 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
     visible[target].focus({ preventScroll: true });
   });
 
-  return { close, get row() { return activeRow; } };
+  return { open, close, get row() { return activeRow; } };
 }

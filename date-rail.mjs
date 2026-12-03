@@ -31,7 +31,7 @@ export function createDateRail({ viewport, track, selector, template, title, pre
       button.dataset.date = key;
       button.dataset.label = formatDay(date, date.getFullYear() !== currentYear);
       button.querySelector('.calendar-day__weekday').textContent = formatWeekday(date);
-      button.querySelector('.calendar-day__number').textContent = date.getDate();
+      button.querySelector('.calendar-day__number').textContent = String(date.getDate()).padStart(2, '0');
       if (key === today) button.setAttribute('aria-current', 'date');
       buttons.push(button);
       byDate.set(key, button);

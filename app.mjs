@@ -56,6 +56,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = getComputedStyle(document.documentElement);
 const settleDuration = parseFloat(motion.getPropertyValue('--motion-settle')) || 280;
 const stateDuration = parseFloat(motion.getPropertyValue('--motion-normal')) || 200;
+const briefDuration = parseFloat(motion.getPropertyValue('--motion-fast')) || 140;
+const easing = motion.getPropertyValue('--ease').trim();
 const plural = new Intl.PluralRules('ru');
 
 const taskWords = { one: 'задача', few: 'задачи', many: 'задач', other: 'задачи' };
@@ -415,16 +417,16 @@ function rotateSuggestions() {
   setInterval(async () => {
     if (document.hidden || document.activeElement === input || input.value || reducedMotion.matches || document.body.classList.contains('guide-open')) return;
     const out = hint.animate(
-      [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }],
-      { duration: 150, easing: 'ease-in' },
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: briefDuration, easing, fill: 'forwards' },
     );
     await out.finished;
     index = (index + 1) % suggestions.length;
     hint.textContent = suggestions[index];
-    hint.animate(
-      [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }],
-      { duration: 230, easing: 'ease-out' },
-    );
+    out.cancel();
+    if (!reducedMotion.matches) {
+      hint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: stateDuration, easing });
+    }
   }, 3600);
 }
 
@@ -473,12 +475,12 @@ function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
         resultsResize = dayResults.animate([
           { height: previousHeight + 'px', overflow: 'clip' },
           { height: currentHeight + 'px', overflow: 'clip' },
-        ], { duration, easing: 'cubic-bezier(.2,.65,.3,1)' });
+        ], { duration, easing });
       }
     }
     resultsAnimation = (list.hidden ? empty : list).animate(
       [{ opacity: switching ? 0.56 : 0.78, transform: motion }, { opacity: 1, transform: 'none' }],
-      { duration, easing: 'cubic-bezier(.2,.65,.3,1)' },
+      { duration, easing },
     );
   }
 }
