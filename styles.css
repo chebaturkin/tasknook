@@ -48,10 +48,17 @@ input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
 }
 
 .page-header__mascot { display: inline-flex; flex: none; --mascot-size: clamp(3.75rem, 11vw, 4.65rem); }
-.page-header[data-empty='true'] { grid-template-columns: minmax(0, 1fr); }
-.page-header[data-empty='true'] .mascot-stage { justify-content: center; }
 
-.progress { width: 7.5rem; }
+.progress {
+  width: 7.5rem;
+  transition: opacity var(--motion-normal) var(--ease), translate var(--motion-normal) var(--ease), visibility 0s;
+}
+.progress[aria-hidden='true'] {
+  opacity: 0;
+  translate: 0 0.25rem;
+  visibility: hidden;
+  transition-delay: 0s, 0s, var(--motion-normal);
+}
 .progress__caption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-1); margin-bottom: var(--space-1); }
 .progress h2, .progress__count { margin: 0; color: var(--color-muted); font-size: var(--text-caption); font-weight: 530; }
 .progress__count { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -79,7 +86,7 @@ input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
 .calendar { margin: var(--space-4) 0 var(--space-5); }
 .calendar__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
 .calendar__header h2 { margin: 0; font-size: var(--text-ui); font-weight: 650; letter-spacing: -0.026em; }
-.calendar__controls { display: flex; align-items: center; gap: var(--space-1); flex: none; }
+.calendar__controls { display: flex; align-items: center; flex: none; }
 .calendar__reset, .week-button {
   display: grid;
   place-items: center;
@@ -92,6 +99,7 @@ input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
   font-size: var(--text-ui);
   transition: background-color var(--motion-normal), color var(--motion-normal), transform var(--motion-fast) var(--ease);
 }
+.calendar__reset { flex: none; white-space: nowrap; }
 .calendar__reset[aria-pressed='true'] { color: var(--color-text); font-weight: 650; }
 .week-button { width: var(--size-control); }
 .week-button span { width: 0.48rem; height: 0.48rem; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(45deg); }
@@ -448,7 +456,6 @@ input::placeholder { color: var(--color-muted); }
   background: var(--color-text);
   color: var(--color-surface);
   box-shadow: var(--shadow-raised);
-  animation: rise 220ms var(--ease) both;
 }
 .undo__label { font-size: 0.875rem; }
 .undo button:focus-visible { outline-color: var(--color-selected); }
@@ -467,13 +474,13 @@ input::placeholder { color: var(--color-muted); }
   color: var(--color-text);
 }
 .edit-dialog::backdrop { background: var(--color-overlay); }
-.edit-dialog[open]::backdrop { animation: backdrop-in var(--motion-normal) var(--ease); }
 .edit-dialog__header, .edit-dialog__footer { display: flex; align-items: center; gap: 0.54rem; }
 .edit-dialog__header { justify-content: space-between; margin-bottom: 0.55rem; }
 .edit-dialog__header h2 { margin: 0; font-size: var(--text-heading); letter-spacing: -0.04em; }
 .edit-dialog__footer { justify-content: flex-end; margin-top: 0.23rem; }
 
 .celebration {
+  --popup-offset: 0px;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -490,7 +497,7 @@ input::placeholder { color: var(--color-muted); }
   text-align: center;
 }
 
-.celebration[open] { display: flex; animation: celebration-in 240ms ease-out both; }
+.celebration[open] { display: flex; }
 .celebration::backdrop { background: var(--color-text); }
 .celebration__content { position: relative; display: grid; flex: none; justify-items: center; gap: 0.65rem; width: min(100%, 34rem); margin: auto; }
 .celebration__art {
@@ -538,7 +545,6 @@ input::placeholder { color: var(--color-muted); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes task-detail-in { from { opacity: 0; transform: translateY(0.65rem) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes celebration-in { from { opacity: 0.94; } to { opacity: 1; } }
 @keyframes ripple { 0% { opacity: 0; transform: scale(0.69); } 25% { opacity: 0.75; } 100% { opacity: 0; transform: scale(2.75); } }
 @keyframes particle {
   0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.6); }
@@ -568,7 +574,6 @@ input::placeholder { color: var(--color-muted); }
   .progress__caption { gap: var(--space-1); }
   .calendar { margin: var(--space-1) 0 var(--space-3); }
   .calendar__header { margin-bottom: 0.39rem; }
-  .calendar__controls { gap: 0; }
   .calendar__reset { padding-inline: 0.27rem; font-size: 0.75rem; }
   .calendar__viewport { --day-gap: var(--space-1); --day-height: var(--size-day-short); }
   .workspace__body { gap: 0.73rem; }
@@ -600,6 +605,7 @@ input::placeholder { color: var(--color-muted); }
   .primary-button:active:not(:disabled), .secondary-button:active:not(:disabled), .task__label:active .task__check,
   .calendar-day:active, .week-button:active, .status-nav__button:active, .close-button:active,
   .empty__action:active, .celebration__close:active { transform: none; }
+  .progress[aria-hidden='true'] { translate: none; }
 }
 
 @media (forced-colors: active) {

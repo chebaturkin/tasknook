@@ -12,7 +12,7 @@
   background: var(--color-surface);
   text-align: left;
   font-variant-numeric: tabular-nums;
-  transition: background var(--motion-normal), border-color var(--motion-normal), scale var(--motion-fast);
+  transition: background var(--motion-normal), border-color var(--motion-normal), opacity var(--motion-normal), scale var(--motion-fast);
 }
 [data-picker-value] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 [data-plan-picker][data-valued='false'] { color: var(--color-muted); }

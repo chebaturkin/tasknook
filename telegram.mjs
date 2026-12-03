@@ -1,3 +1,5 @@
+import { requestDialogClose } from './disclosures.mjs';
+
 const SDK_URL = 'https://telegram.org/js/telegram-web-app.js?65';
 const SESSION_KEY = 'chebaturkin.todo-list.telegram';
 
@@ -75,7 +77,7 @@ function bindBackButton(back) {
   const topDialog = () => document.querySelector('#planner-picker[open]') ??
     document.querySelector('dialog[open]:modal, #task-actions[open]') ?? document.querySelector('dialog[open]');
   const sync = () => { if (topDialog()) back.show(); else back.hide(); };
-  back.onClick(() => topDialog()?.close());
+  back.onClick(() => requestDialogClose(topDialog()));
   const observer = new MutationObserver(sync);
   for (const dialog of document.querySelectorAll('dialog')) {
     observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });

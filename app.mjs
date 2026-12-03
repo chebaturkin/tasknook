@@ -7,7 +7,7 @@ import { createDateRail } from './date-rail.mjs';
 import { createGuide } from './guide.mjs';
 import { createTaskMenu } from './task-menu.mjs';
 import { createPlanPickers } from './planner-pickers.mjs';
-import { animatePanelEntry, createDetailsDisclosure, createPanelDisclosure } from './disclosures.mjs';
+import { animatePanelEntry, bindDialogDismissal, createDetailsDisclosure, createPanelDisclosure } from './disclosures.mjs';
 import { initTelegram } from './telegram.mjs';
 
 const form = document.querySelector('#task-form');
@@ -16,8 +16,6 @@ const planner = document.querySelector('#composer-plan');
 const list = document.querySelector('#task-list');
 const dayResults = document.querySelector('#day-results');
 const heroProgress = document.querySelector('.progress');
-const header = document.querySelector('.page-header');
-const headerMascot = document.querySelector('.page-header__mascot');
 const taskTemplate = document.querySelector('#task-template');
 const groupTemplate = document.querySelector('#group-template');
 const summary = document.querySelector('#task-summary');
@@ -69,10 +67,8 @@ let editingTask = null;
 let deletedTask = null;
 let resultsAnimation;
 let resultsResize;
-let headerMotion;
 let celebrationTimer;
 let handledInvalid = false;
-let editorEntry;
 
 const dateRail = createDateRail({
   viewport: document.querySelector('#calendar-viewport'),
@@ -97,6 +93,18 @@ for (const mount of document.querySelectorAll('[data-mascot]')) {
 for (const options of document.querySelectorAll('.icon-options')) buildIconOptions(options);
 const plannerDisclosure = createDetailsDisclosure(planner, { reducedMotion });
 const filterDisclosure = createPanelDisclosure(listOptions, { reducedMotion, trigger: listOptionsToggle });
+const undoDisclosure = createPanelDisclosure(undoToast, { reducedMotion, layout: 'floating' });
+const clearDayDisclosure = createPanelDisclosure(clearDay, { reducedMotion, layout: 'inline' });
+const resetDisclosure = createPanelDisclosure(resetListOptions, { reducedMotion, trigger: listOptionsToggle });
+const storageDisclosure = createPanelDisclosure(storageMessage, { reducedMotion });
+const emptyHintDisclosure = createPanelDisclosure(emptyText, { reducedMotion });
+const exampleDisclosure = createPanelDisclosure(exampleButton, { reducedMotion });
+const emptyDisclosure = createPanelDisclosure(empty, { reducedMotion, layout: 'floating' });
+const editorPanels = [editContent, editPlan].map((panel, index) => createPanelDisclosure(panel, {
+  reducedMotion, layout: 'floating', trigger: editorTabs[index],
+}));
+const dismissEditor = bindDialogDismissal(editDialog, reducedMotion);
+const dismissCelebration = bindDialogDismissal(celebration, reducedMotion);
 const pickers = createPlanPickers({ reducedMotion });
 const taskMenu = createTaskMenu({
   dialog: document.querySelector('#task-actions'),
@@ -251,6 +259,7 @@ list.addEventListener('change', (event) => {
   }
   updateOverview();
   if (newlyCompleted && next.every((task) => task.done)) {
+    guide.reactToCheck(0, next.length);
     if (reducedMotion.matches) showCelebration(next.length);
     else {
       celebrationTimer = setTimeout(() => {
@@ -296,7 +305,7 @@ function removeTask(id) {
   else updateListVisibility();
   updateOverview();
   deletedTask = task;
-  undoToast.hidden = false;
+  undoDisclosure.setOpen(true);
   announcement.textContent = 'Задача «' + task.title + '» удалена. Доступна отмена удаления.';
   return true;
 }
@@ -323,11 +332,12 @@ undoButton.addEventListener('click', () => {
 
 document.querySelector('#undo-close').addEventListener('click', hideUndo);
 
-document.querySelector('#celebration-close').addEventListener('click', () => celebration.close());
+document.querySelector('#celebration-close').addEventListener('click', dismissCelebration);
 celebration.addEventListener('close', () => celebrationParticles.replaceChildren());
 
 editForm.addEventListener('submit', (event) => {
   event.preventDefault();
+  if (editDialog.hasAttribute('data-closing')) return;
   const title = editForm.elements.title.value.trim();
   if (!title) {
     selectEditorTab(0);
@@ -353,14 +363,14 @@ editForm.addEventListener('submit', (event) => {
     renderView();
     announcement.textContent = 'Изменения задачи сохранены.';
   }
-  editDialog.close();
+  dismissEditor();
 });
 
-document.querySelector('#close-editor').addEventListener('click', () => editDialog.close());
-document.querySelector('#cancel-editor').addEventListener('click', () => editDialog.close());
+document.querySelector('#close-editor').addEventListener('click', dismissEditor);
+document.querySelector('#cancel-editor').addEventListener('click', dismissEditor);
 document.querySelector('#delete-editor').addEventListener('click', () => {
-  if (!editingTask) return;
-  if (removeTask(editingTask.id)) editDialog.close();
+  if (!editingTask || editDialog.hasAttribute('data-closing')) return;
+  if (removeTask(editingTask.id)) dismissEditor();
   else editMessage.textContent = 'Задача уже удалена в другой вкладке.';
 });
 editDialog.addEventListener('close', () => {
@@ -376,6 +386,7 @@ function selectDay(key) {
   setSelectedDate(key);
   renderView({ animate: !teaching, dayDirection });
   if (key) dateRail.showDay(key, { instant: teaching });
+  if (!teaching) guide.reactToDay(key, key ? tasks.filter((task) => task.date === key).length : 0);
 }
 
 function setSelectedDate(key) {
@@ -458,7 +469,7 @@ function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
       buildGroup(date, entries, stats.get(date), entering),
     ));
   }
-  updateListVisibility();
+  updateListVisibility({ animateSwap: !animate && !entering.length });
 
   if (focusedRow) {
     const control = menuFocused || focused.matches('.task__edit') ? '.task__edit' : '.task__toggle';
@@ -566,7 +577,7 @@ function renderCalendar() {
   for (const task of tasks) {
     if (task.date) planned.set(task.date, (planned.get(task.date) ?? 0) + 1);
   }
-  clearDay.hidden = !selectedDate;
+  clearDayDisclosure.setOpen(Boolean(selectedDate), { animate: !document.body.classList.contains('guide-open') });
   dateRail.update(selectedDate, planned);
 }
 
@@ -579,7 +590,7 @@ function updateOverview() {
     button.querySelector('.status-nav__count').textContent = counts[button.dataset.status];
   }
 
-  placeHeaderMascot(!tasks.length, !scoped.length);
+  heroProgress.setAttribute('aria-hidden', String(!scoped.length));
   doneCount.textContent = done;
   totalCount.textContent = scoped.length;
   summary.textContent = done + ' из ' + scoped.length + ' задач';
@@ -592,30 +603,15 @@ function updateOverview() {
   renderCalendar();
 }
 
-function placeHeaderMascot(empty, hideProgress) {
-  const next = String(empty);
-  const shouldMove = header.dataset.empty && header.dataset.empty !== next &&
-    !reducedMotion.matches && !document.body.classList.contains('guide-open');
-  const before = shouldMove ? headerMascot.getBoundingClientRect().left : 0;
-  header.dataset.empty = next;
-  heroProgress.hidden = hideProgress;
-  if (!shouldMove) return;
-
-  headerMotion?.cancel();
-  const delta = before - headerMascot.getBoundingClientRect().left;
-  if (Math.abs(delta) < 1) return;
-  headerMotion = headerMascot.animate([
-    { transform: 'translateX(' + delta + 'px)' },
-    { transform: 'none' },
-  ], { duration: settleDuration, easing: 'cubic-bezier(.2,.65,.3,1)' });
-}
-
-function updateListVisibility() {
+function updateListVisibility({ animateSwap = true } = {}) {
   const hasRows = Boolean(list.querySelector('.task'));
+  const swapped = list.hidden === hasRows;
+  const teaching = document.body.classList.contains('guide-open');
   list.hidden = !hasRows;
-  empty.hidden = hasRows;
+  emptyDisclosure.setOpen(!hasRows, { animate: !teaching && (animateSwap || hasRows) });
 
   if (!hasRows) {
+    const previousTitle = emptyTitle.textContent;
     const query = search.value.trim();
     const isNew = tasks.length === 0 && !query && !selectedDate && status === 'all';
     if (query) emptyTitle.textContent = 'Ничего не найдено';
@@ -625,16 +621,19 @@ function updateListVisibility() {
     else if (status === 'done') emptyTitle.textContent = 'Выполненных задач пока нет';
     else if (status === 'open') emptyTitle.textContent = 'Задач в работе нет';
     else emptyTitle.textContent = 'Пока нет задач';
-    emptyText.textContent = query ? 'Попробуй другой запрос.' : isNew ? 'Добавь свою или открой пример.' : '';
-    emptyText.hidden = !emptyText.textContent;
-    exampleButton.hidden = !isNew;
+    const hint = query ? 'Попробуй другой запрос.' : isNew ? 'Добавь свою или открой пример.' : '';
+    if (hint) emptyText.textContent = hint;
+    emptyHintDisclosure.setOpen(Boolean(hint), { animate: !swapped && !teaching });
+    exampleDisclosure.setOpen(isNew, { animate: !swapped && !teaching });
+    if (!swapped && !teaching && previousTitle !== emptyTitle.textContent) animatePanelEntry(emptyTitle, reducedMotion);
   }
 
   const filtered = status !== 'all' || Boolean(search.value.trim()) || sort.value !== 'schedule';
   listOptionsToggle.toggleAttribute('data-filtered', filtered);
   listOptionsToggle.setAttribute('aria-label', filtered ? 'Поиск и фильтры, есть настройки' : 'Поиск и фильтры');
-  resetListOptions.hidden = !filtered;
+  resetDisclosure.setOpen(filtered, { animate: !teaching });
   visibleCount.textContent = taskCount(currentResults().length);
+  if (swapped && hasRows && animateSwap && !teaching) animatePanelEntry(list, reducedMotion);
 }
 
 function taskCount(count) {
@@ -658,16 +657,10 @@ function openEditor(task) {
 }
 
 function selectEditorTab(selected, { animate = true } = {}) {
-  const changed = editPlan.hidden === (selected === 1);
   for (const [index, tab] of editorTabs.entries()) {
     tab.setAttribute('aria-selected', String(index === selected));
     tab.tabIndex = index === selected ? 0 : -1;
-  }
-  editContent.hidden = selected !== 0;
-  editPlan.hidden = selected !== 1;
-  if (animate && changed) {
-    editorEntry?.cancel();
-    editorEntry = animatePanelEntry(selected === 0 ? editContent : editPlan, reducedMotion);
+    editorPanels[index].setOpen(index === selected, { animate });
   }
 }
 
@@ -732,7 +725,7 @@ function playCheckedFeedback(row) {
 
 function hideUndo() {
   const hadFocus = undoToast.contains(document.activeElement);
-  undoToast.hidden = true;
+  undoDisclosure.setOpen(false);
   deletedTask = null;
   if (hadFocus) input.focus();
 }
@@ -765,12 +758,13 @@ function removeRow(row) {
   row.inert = true;
   row.classList.remove('task--new');
   row.classList.add('task--leaving');
-  const animation = row.animate(
+  const subject = group && !group.querySelector('.task:not([inert])') ? group : row;
+  const animation = subject.animate(
     [
-      { height: row.getBoundingClientRect().height + 'px', opacity: 1, transform: 'translateX(0)' },
-      { height: '0px', opacity: 0, transform: 'translateX(8px)' },
+      { height: subject.getBoundingClientRect().height + 'px', marginTop: getComputedStyle(subject).marginTop, opacity: 1, overflow: 'clip' },
+      { height: '0px', marginTop: '0px', opacity: 0, overflow: 'clip' },
     ],
-    { duration: 220, easing: 'cubic-bezier(0.35, 0, 0.25, 1)', fill: 'forwards' },
+    { duration: stateDuration, easing, fill: 'forwards' },
   );
   animation.finished.then(finish, finish);
 }
@@ -800,7 +794,7 @@ function updateTasks(next, write) {
       pendingWrites[0](storage);
       pendingWrites.shift();
     }
-    storageMessage.hidden = true;
+    storageDisclosure.setOpen(false);
     storageAnnouncement.textContent = '';
   } catch {
     showStorageError();
@@ -809,7 +803,7 @@ function updateTasks(next, write) {
 
 function showStorageError() {
   storageAnnouncement.textContent = storageMessage.textContent;
-  storageMessage.hidden = false;
+  storageDisclosure.setOpen(true);
 }
 
 function showCelebration(count, preview = false) {

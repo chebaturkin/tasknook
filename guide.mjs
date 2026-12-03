@@ -1,4 +1,4 @@
-import { animatePanelEntry, createPanelDisclosure } from './disclosures.mjs';
+import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure } from './disclosures.mjs';
 
 export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v5';
 
@@ -60,6 +60,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   const workspace = document.querySelector('.workspace');
   const undoToast = document.querySelector('#undo-toast');
   const dialog = document.querySelector('#guide-dialog');
+  const dismiss = bindDialogDismissal(dialog, reducedMotion);
   const guideMascot = document.querySelector('#guide-mascot');
   const greeting = document.querySelector('#guide-greeting');
   const spotlight = document.querySelector('#guide-spotlight');
@@ -68,6 +69,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   const entryRow = document.querySelector('.composer__row');
   const calendarHeader = document.querySelector('.calendar__header');
   const practice = document.querySelector('#guide-practice');
+  const practiceDisclosure = createPanelDisclosure(practice, { reducedMotion });
   const practiceList = document.querySelector('#guide-practice-list');
   const plan = document.querySelector('#composer-plan');
   const planToggle = plan.querySelector('summary');
@@ -90,16 +92,18 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   const story = title.parentElement;
   const next = document.querySelector('#guide-next');
   const back = document.querySelector('#guide-back');
+  const backDisclosure = createPanelDisclosure(back, { reducedMotion, trigger: next, layout: 'inline' });
   const replay = document.querySelector('#replay');
   const replayToggle = document.querySelector('#replay-toggle');
   const replayOptions = document.querySelector('#replay-options');
-  const replayDisclosure = createPanelDisclosure(replayOptions, { reducedMotion, trigger: replayToggle });
+  const replayDisclosure = createPanelDisclosure(replayOptions, { reducedMotion, trigger: replayToggle, layout: 'floating' });
   const stage = document.querySelector('#mascot-stage');
   const hostMascot = stage.querySelector('.page-header__mascot');
   const pose = stage.querySelector('.mascot__jump');
   const eyes = stage.querySelector('.mascot__eyes');
   const hand = stage.querySelector('.mascot__arm--right');
   const line = document.querySelector('#mascot-line');
+  const phrase = line.querySelector('.mascot-line__phrase');
   let step = 0;
   let previousDate = '';
   let previousPlanOpen = false;
@@ -114,7 +118,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   let highlighted;
   let returnFocus;
   let docking;
-  let lineTimer;
+  let previousPhrase;
   let lastLine = 0;
   let lastMotion = 0;
   let mascotMotion;
@@ -148,7 +152,6 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     docking?.cancel();
     lessonHop?.cancel();
     clearGreeting();
-    clearLine();
     returnFocus = replaying ? replayToggle : document.activeElement;
     previousDate = getSelectedDate();
     previousPlanOpen = plannerDisclosure.isOpen;
@@ -217,8 +220,8 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     indicator.textContent = step ? step + ' из ' + (steps.length - 1) : '';
     title.textContent = current.title;
     text.textContent = current.text;
-    back.hidden = step <= 1;
-    practice.hidden = step < 3;
+    backDisclosure.setOpen(step > 1, { animate: Boolean(step) });
+    practiceDisclosure.setOpen(step >= 3, { animate: Boolean(step) });
     next.textContent = current.button;
     ready = step === 0;
     if (step === 1 && plannerDisclosure.isOpen) {
@@ -230,7 +233,8 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
       restoreDate('');
     }
     practiceRow.dataset.practiceTask = step === 4 ? 'ready' : 'locked';
-    practiceButton.hidden = step !== 4;
+    practiceButton.inert = step !== 4;
+    practiceButton.setAttribute('aria-hidden', String(step !== 4));
     if (step >= 3) {
       practiceCheck.checked = step === 4;
       practiceRow.hidden = false;
@@ -342,13 +346,13 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
       return;
     }
     if (action !== 'delete') return;
-    practiceRow.hidden = true;
-    practice.hidden = true;
+    practiceDisclosure.setOpen(false);
     allowNext();
     next.focus({ preventScroll: true });
   }
 
   next.addEventListener('click', (event) => {
+    if (dialog.hasAttribute('data-closing')) return;
     if (!ready) {
       if (step === 1) planToggle.click();
       if (step === 2) calendar.querySelector('[tabindex="0"]')?.click();
@@ -359,7 +363,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     if (!step) {
       beginCoach();
     } else if (step === steps.length - 1) {
-      dialog.close();
+      dismiss();
     } else {
       if (step === 1) plannerDisclosure.setOpen(false, { animate: false });
       step += 1;
@@ -367,12 +371,12 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     }
   });
   back.addEventListener('click', () => {
-    if (step <= 1) return;
+    if (step <= 1 || dialog.hasAttribute('data-closing')) return;
     step -= 1;
     renderStep();
   });
 
-  document.querySelector('#guide-skip').addEventListener('click', () => dialog.close());
+  document.querySelector('#guide-skip').addEventListener('click', dismiss);
   dialog.addEventListener('close', () => {
     const interruptedIntro = dialog.dataset.mode === 'intro';
     markSeen();
@@ -416,8 +420,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
 
   function setReplayOpen(open, animate = true) {
     if (open === replayDisclosure.isOpen) return;
-    replayDisclosure.setOpen(open, { animate: false });
-    if (open && animate) animatePanelEntry(replayOptions, reducedMotion);
+    replayDisclosure.setOpen(open, { animate });
     replayToggle.setAttribute('aria-expanded', String(open));
   }
 
@@ -431,7 +434,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     replayToggle.focus({ preventScroll: true });
     if (dialog.open) {
       returnFocus = null;
-      dialog.close();
+      dismiss();
     }
     showPreview();
   });
@@ -446,13 +449,25 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
       replayToggle.focus();
       return;
     }
-    if (dialog.open && !document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) dialog.close();
+    if (dialog.open && !document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) dismiss();
   });
 
-  function clearLine() {
-    clearTimeout(lineTimer);
-    stage.classList.remove('mascot-stage--speaking');
-    line.textContent = '';
+  function speak(message) {
+    if (phrase.textContent === message) return;
+    previousPhrase?.remove();
+    if (!reducedMotion.matches) {
+      const outgoing = document.createElement('span');
+      outgoing.className = 'mascot-line__outgoing';
+      outgoing.setAttribute('aria-hidden', 'true');
+      outgoing.textContent = phrase.textContent;
+      line.append(outgoing);
+      previousPhrase = outgoing;
+      const animation = outgoing.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 140, easing });
+      const clear = () => outgoing.remove();
+      animation.finished.then(clear, clear);
+    }
+    phrase.textContent = message;
+    if (!reducedMotion.matches) animatePanelEntry(phrase, reducedMotion);
   }
 
   function react(message, mood = 'hop', direct = false) {
@@ -490,13 +505,9 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
         ], { duration: 210, easing: 'ease-in-out' });
       }
     }
-    if (!message || (!direct && Date.now() - lastLine < 6000)) return;
-
+    if (!message || (!direct && Date.now() - lastLine < 650)) return;
     lastLine = Date.now();
-    clearLine();
-    line.textContent = message;
-    stage.classList.add('mascot-stage--speaking');
-    lineTimer = setTimeout(clearLine, 4400);
+    speak(message);
   }
 
   hostMascot.addEventListener('click', () => {
@@ -540,30 +551,37 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     addCount += 1;
     if (remaining === 5) react('Пять дел. Берём одно.');
     else if (remaining === 8) react('Восемь дел. Начнём с мелочи?');
-    else if (addCount % 3 === 1) react(addLines[Math.floor(addCount / 3) % addLines.length], 'nod');
     else if (icon === 'cup') react('Чай? Я за.', 'wink');
-    else react('', 'nod');
+    else react(addLines[(addCount - 1) % addLines.length], 'nod');
   }
 
   function reactToCheck(remaining, total) {
-    if (remaining === 1 && total > 2) {
+    if (!remaining) {
+      react('Всё сделано. Можно выдохнуть.', 'wave', true);
+    } else if (remaining === 1 && total > 2) {
       react(lastLines[lastCount % lastLines.length], 'peek');
       lastCount += 1;
     } else if (total >= 4 && remaining === Math.floor(total / 2)) {
       react('Половина уже с галочками.', 'wave');
-    } else react('', 'wink');
+    } else {
+      const replies = ['Галочка на месте.', 'Одним делом меньше.', 'Записал в готовое.'];
+      react(replies[remaining % replies.length], 'wink');
+    }
   }
 
   function reactToReopen() {
-    if (reopenCount++ % 3 === 0) react('Снова в работе. Бывает.', 'peek');
-    else react('', 'nod');
+    react(reopenCount++ % 2 ? 'Это дело ещё с нами.' : 'Снова в работе. Бывает.', 'peek');
   }
 
   function reactToUndo() {
-    if (undoCount++ % 3 === 0) react('Вернул. Корзина переживёт.', 'wave');
+    react(undoCount++ % 2 ? 'Задача снова в списке.' : 'Вернул. Корзина переживёт.', 'wave');
+  }
+
+  function reactToDay(date, count) {
+    react(!date ? 'Весь список перед нами.' : count ? 'Вот дела на этот день.' : 'На этот день пока свободно.', 'nod');
   }
 
   root.classList.remove('intro-pending');
   start();
-  return { reactToAdd, reactToCheck, reactToReopen, reactToUndo, handlePracticeAction };
+  return { reactToAdd, reactToCheck, reactToReopen, reactToUndo, reactToDay, handlePracticeAction };
 }

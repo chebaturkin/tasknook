@@ -1,3 +1,4 @@
+import { animatePanelEntry, bindDialogDismissal } from './disclosures.mjs';
 import { FIRST_DATE, clampCalendarDate, dateKey, fromDateKey, plusDays, startOfWeek } from './calendar.mjs';
 
 const monthName = new Intl.DateTimeFormat('ru', { month: 'long' });
@@ -14,6 +15,7 @@ const pad = (value) => String(value).padStart(2, '0');
 
 export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced-motion: reduce)'), onDialogChange = () => {} } = {}) {
   const dialog = createDialog();
+  const dismiss = bindDialogDismissal(dialog, reducedMotion);
   const heading = dialog.querySelector('h2');
   const monthLabel = dialog.querySelector('#planner-picker-month');
   const calendar = dialog.querySelector('[data-picker-calendar]');
@@ -32,7 +34,6 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
   let activeTrigger;
   let field;
   let cursor;
-  let monthMotion;
 
   function sync(form) {
     const dateField = form.elements.namedItem('date');
@@ -81,12 +82,13 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
   }
 
   function commit(value) {
+    if (dialog.hasAttribute('data-closing')) return;
     if (field.value !== value) {
       field.value = value;
       field.dispatchEvent(new Event('input', { bubbles: true }));
       sync(activeTrigger.form);
     }
-    dialog.close();
+    dismiss();
   }
 
   function renderCalendar() {
@@ -142,10 +144,7 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
     }
     if (!keepButton) focusDay();
     if (keepButton?.disabled) (keepButton === previous ? next : previous).focus();
-    if (monthChanged && !reducedMotion.matches) {
-      monthMotion?.cancel();
-      monthMotion = gridBody.animate([{ opacity: 0.6, translate: '0 2px' }, { opacity: 1, translate: '0 0' }], 150);
-    }
+    if (monthChanged) animatePanelEntry(gridBody, reducedMotion);
   }
 
   function saveTime() {
@@ -173,14 +172,13 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
   });
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
-    monthMotion?.cancel();
     const trigger = activeTrigger;
     activeTrigger = null;
     field = null;
     onDialogChange(false);
     trigger?.focus({ preventScroll: true });
   });
-  dialog.querySelector('[data-picker-close]').addEventListener('click', () => dialog.close());
+  dialog.querySelector('[data-picker-close]').addEventListener('click', dismiss);
   todayButton.addEventListener('click', () => commit(dateKey(new Date())));
   reset.addEventListener('click', () => commit(''));
   confirm.addEventListener('click', saveTime);

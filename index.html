@@ -29,9 +29,9 @@
         <h1 class="visually-hidden">Твой Задачник</h1>
         <div class="mascot-stage" id="mascot-stage">
           <button class="page-header__mascot mascot-button" type="button" aria-label="Поговорить с Рыжиком" data-mascot></button>
-          <p id="mascot-line" class="mascot-line" role="status"></p>
+          <p id="mascot-line" class="mascot-line" role="status"><span class="mascot-line__phrase">Привет! С чего начнём?</span></p>
         </div>
-        <aside class="progress" aria-labelledby="progress-heading">
+        <aside class="progress" aria-labelledby="progress-heading" aria-hidden="true">
           <div class="progress__caption">
             <h2 id="progress-heading">Выполнено</h2>
             <p class="progress__count">
@@ -178,28 +178,30 @@
           <button type="button" id="edit-content-tab" role="tab" aria-selected="true" aria-controls="edit-content">Основное</button>
           <button type="button" id="edit-plan-tab" role="tab" aria-selected="false" aria-controls="edit-plan" tabindex="-1">План<span class="editor-tab-dot" aria-hidden="true"></span></button>
         </div>
-        <div id="edit-content" class="editor-panel" role="tabpanel" aria-labelledby="edit-content-tab">
-          <label class="edit-dialog__title">Название<input name="title" type="text" autocomplete="off" required></label>
-          <label class="edit-dialog__notes">Заметка<textarea name="notes" rows="3" placeholder="Что важно учесть?"></textarea></label>
-        </div>
-        <div id="edit-plan" class="editor-panel" role="tabpanel" aria-labelledby="edit-plan-tab" hidden>
-          <div class="plan-fields">
-            <div class="plan-field">
-              <span>Дата</span>
-              <input name="date" type="hidden">
-              <button type="button" data-plan-picker="date" aria-haspopup="dialog"><span data-picker-value>Выбрать</span></button>
-            </div>
-            <div class="plan-field">
-              <span>Время</span>
-              <input name="time" type="hidden" disabled>
-              <button type="button" data-plan-picker="time" aria-haspopup="dialog" disabled><span data-picker-value>Выбрать</span></button>
-            </div>
-            <label>Длительность, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+        <div class="editor-panels">
+          <div id="edit-content" class="editor-panel" role="tabpanel" aria-labelledby="edit-content-tab">
+            <label class="edit-dialog__title">Название<input name="title" type="text" autocomplete="off" required></label>
+            <label class="edit-dialog__notes">Заметка<textarea name="notes" rows="3" placeholder="Что важно учесть?"></textarea></label>
           </div>
-          <fieldset class="icon-field">
-            <legend>Иконка задачи</legend>
-            <div class="icon-options"></div>
-          </fieldset>
+          <div id="edit-plan" class="editor-panel" role="tabpanel" aria-labelledby="edit-plan-tab" hidden>
+            <div class="plan-fields">
+              <div class="plan-field">
+                <span>Дата</span>
+                <input name="date" type="hidden">
+                <button type="button" data-plan-picker="date" aria-haspopup="dialog"><span data-picker-value>Выбрать</span></button>
+              </div>
+              <div class="plan-field">
+                <span>Время</span>
+                <input name="time" type="hidden" disabled>
+                <button type="button" data-plan-picker="time" aria-haspopup="dialog" disabled><span data-picker-value>Выбрать</span></button>
+              </div>
+              <label>Длительность, мин<input name="estimate" type="number" min="1" step="1" inputmode="numeric" placeholder="30"></label>
+            </div>
+            <fieldset class="icon-field">
+              <legend>Иконка задачи</legend>
+              <div class="icon-options"></div>
+            </fieldset>
+          </div>
         </div>
         <p id="edit-message" class="edit-dialog__message" role="status"></p>
         <div class="edit-dialog__footer">

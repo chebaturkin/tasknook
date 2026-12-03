@@ -1,4 +1,5 @@
 .workspace__footer { display: flex; justify-content: center; margin: var(--space-6) 0 0; }
+body:not(.guide-open) .workspace { transition: padding-bottom var(--motion-normal) var(--ease); }
 body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25rem; }
 .replay { position: relative; z-index: 1; }
 .replay__toggle, .replay__options button {
@@ -71,42 +72,48 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
 }
 .mascot-button:active { opacity: 0.82; }
 .mascot-button[data-greeted] .mascot__arm--right { transform: rotate(-82deg); }
-.page-header[data-empty='true'] .mascot-stage { position: relative; }
-.page-header[data-empty='true'] .mascot-line {
-  position: absolute;
-  inset-inline: calc(50% + var(--space-2)) 0;
-}
-.page-header[data-empty='true'] .mascot-stage--speaking .page-header__mascot { translate: calc(-1 * var(--space-6)) 0; }
-
 .mascot-stage {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
-.page-header__mascot {
-  transition: translate 260ms var(--ease);
-}
 .mascot-line {
+  position: relative;
   align-self: center;
   min-width: 0;
-  max-width: 27ch;
+  max-width: 26ch;
   margin: 0;
+  padding: 0.38rem 0.55rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-selected) 42%, var(--color-surface));
   color: var(--color-text);
-  font-size: clamp(0.75rem, 2vw, 0.91rem);
-  font-weight: 560;
-  line-height: 1.24;
+  font-size: clamp(0.75rem, 2.2vw, 0.91rem);
+  font-weight: 540;
+  line-height: 1.26;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
-.mascot-line:not(:empty) { animation: speech-in 310ms var(--ease) both; }
-.mascot-stage--speaking .page-header__mascot { translate: -0.16rem 0; }
+.mascot-line::before {
+  position: absolute;
+  top: calc(50% - 0.23rem);
+  left: -0.22rem;
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 0.1rem;
+  transform: rotate(45deg);
+  background: inherit;
+  content: '';
+}
+.mascot-line__phrase { display: block; }
+.mascot-line__outgoing {
+  position: absolute;
+  inset: 0.38rem 0.55rem;
+  overflow: clip;
+  pointer-events: none;
+}
 .page-header__mascot .mascot__eyes { animation: mascot-idle-blink 11s linear 2s infinite; }
 @keyframes mascot-idle-blink { 0%, 45%, 48%, 100% { scale: 1; } 46.5% { scale: 1 0.1; } }
-@keyframes speech-in {
-  from { opacity: 0; translate: -0.27rem 0; }
-  to { opacity: 1; translate: 0; }
-}
 .composer__field { position: relative; min-width: 0; }
 .composer__field input::placeholder { opacity: 0; }
 .composer__field input:focus::placeholder { opacity: 0.9; }
@@ -149,7 +156,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
 }
 .list-options-toggle:active { scale: 0.94; transition-duration: var(--motion-press); }
 .list-options-toggle[aria-expanded='true'] { background: var(--color-hover); color: var(--color-text); }
-.list-options-toggle[data-filtered]::after {
+.list-options-toggle::after {
   position: absolute;
   top: 0.42rem;
   right: 0.43rem;
@@ -157,8 +164,11 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   height: 5px;
   border-radius: 50%;
   background: var(--color-accent-strong);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease);
   content: '';
 }
+.list-options-toggle[data-filtered]::after { opacity: 1; }
 .filter-icon {
   position: relative;
   display: block;
@@ -237,7 +247,8 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
 }
 .task__icon:not([hidden]) + .task__actions-hint { display: none; }
 .task__edit[aria-expanded='true'] { background: var(--color-hover); }
-.day-results { min-width: 0; }
+.day-results { position: relative; min-width: 0; }
+.empty[inert] { position: absolute; inset: 0 0 auto; }
 
 .trash-icon {
   position: relative;
@@ -274,19 +285,23 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   font-weight: 650;
   box-shadow: inset 0 -2px var(--color-accent-strong);
 }
-.editor-tab-dot { display: none; }
-[data-populated] .editor-tab-dot {
+.editor-tab-dot {
   display: inline-block;
   width: 4px;
   height: 4px;
   margin: 0 0 0.13rem 0.3rem;
   border-radius: 50%;
   background: var(--color-accent-strong);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease);
 }
+[data-populated] .editor-tab-dot { opacity: 1; }
+.editor-panels { position: relative; }
 .editor-panel {
   min-height: 12rem;
   padding: var(--space-4) 0 var(--space-3);
 }
+.editor-panel[inert] { position: absolute; inset: 0 0 auto; }
 .editor-panel :is(input:not([type='radio']), textarea):user-invalid {
   border-color: var(--color-accent-strong);
 }
@@ -347,6 +362,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
 .guide__step { display: block; color: var(--color-muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 
 .guide[data-mode='intro'] {
+  --popup-offset: 0px;
   inset: 0;
   width: 100%;
   max-height: none;
@@ -451,8 +467,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   .guide[data-mode='intro'] .guide__mascot { --mascot-size: 5.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .list-options-toggle:active, .task__edit:active, .replay__toggle:active, .edit-dialog__delete:active,
-  .mascot-stage--speaking .page-header__mascot { scale: none; translate: none; transform: none; }
+  .list-options-toggle:active, .task__edit:active, .replay__toggle:active, .edit-dialog__delete:active { scale: none; translate: none; transform: none; }
 }
 
 .guide-spotlight {
@@ -460,8 +475,10 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   z-index: 6;
   inset: 0;
   pointer-events: none;
-  animation: backdrop-in var(--motion-normal) var(--ease) both;
+  animation: backdrop-in var(--motion-normal) var(--ease);
+  transition: opacity var(--motion-fast) var(--ease);
 }
+body:has(.guide[data-closing]) .guide-spotlight { opacity: 0; animation: none; }
 .guide-spotlight:has(.guide-spotlight__window[hidden]) { background: var(--color-overlay); }
 .guide-spotlight__window {
   position: absolute;
@@ -476,7 +493,12 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   border-top: 1px solid var(--color-line);
 }
 #guide-practice .task__surface { background: var(--color-surface); }
-#guide-practice .task__surface:has(.task__edit[hidden]) { grid-template-columns: minmax(0, 1fr); }
+#guide-practice .task__edit { transition: opacity var(--motion-normal) var(--ease), visibility 0s; }
+#guide-practice .task__edit[aria-hidden='true'] {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, var(--motion-normal);
+}
 #guide-practice .task__body { user-select: none; }
 .guide-open .workspace { padding-bottom: 17rem; }
 .guide-open:has(.guide[data-mode='coach']) .mascot-stage { visibility: hidden; }
@@ -541,7 +563,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   .task-menu button:active { transform: none; }
 }
 
-body:has(.planner-picker[open]) .edit-dialog::backdrop {
+body:has(.planner-picker[open]:not([data-closing])) .edit-dialog::backdrop {
   opacity: 0;
   pointer-events: none;
 }
@@ -551,7 +573,7 @@ body:has(.planner-picker[open]) .edit-dialog::backdrop {
   to { opacity: 1; translate: none; }
 }
 
-:is(.edit-dialog, .planner-picker, .task-menu)[open] { animation: popup-in var(--motion-normal) var(--ease) both; }
+:is(.edit-dialog, .planner-picker, .task-menu, .celebration)[open] { animation: popup-in var(--motion-normal) var(--ease) both; }
 
 @supports (transition-behavior: allow-discrete) {
   .task-menu {
@@ -571,34 +593,15 @@ body:has(.planner-picker[open]) .edit-dialog::backdrop {
   @starting-style { .task-menu[open] { opacity: 0; translate: 0 var(--popup-offset); } }
 }
 
-@supports (overlay: auto) and (transition-behavior: allow-discrete) {
-  :is(.edit-dialog, .planner-picker) {
-    opacity: 0;
-    translate: 0 var(--popup-offset);
-    pointer-events: none;
-    transition: opacity var(--motion-fast) var(--ease), translate var(--motion-fast) var(--ease),
-      display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete;
-  }
-  :is(.edit-dialog, .planner-picker)[open] {
-    opacity: 1;
-    translate: none;
-    pointer-events: auto;
-    transition-duration: var(--motion-normal);
-    animation: none;
-  }
-  :is(.edit-dialog, .planner-picker)::backdrop {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--motion-fast) var(--ease),
-      display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete;
-  }
-  :is(.edit-dialog, .planner-picker)[open]::backdrop {
-    opacity: 1;
-    pointer-events: auto;
-    animation: none;
-  }
-  @starting-style {
-    :is(.edit-dialog, .planner-picker)[open] { opacity: 0; translate: 0 var(--popup-offset); }
-    :is(.edit-dialog, .planner-picker)[open]::backdrop { opacity: 0; }
-  }
+dialog[data-closing] { pointer-events: none; }
+:is(.edit-dialog, .planner-picker, .celebration)::backdrop {
+  transition: opacity var(--motion-fast) var(--ease);
+}
+:is(.edit-dialog, .planner-picker, .celebration)[open]::backdrop {
+  animation: backdrop-in var(--motion-normal) var(--ease);
+}
+:is(.edit-dialog, .planner-picker, .celebration)[data-closing]::backdrop {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
 }
