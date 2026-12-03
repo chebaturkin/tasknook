@@ -127,12 +127,14 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
 }
 .mascot-line {
   align-self: center;
+  min-width: 0;
   max-width: 27ch;
   margin: 0;
   color: #694632;
   font-size: clamp(0.75rem, 2vw, 0.91rem);
   font-weight: 560;
   line-height: 1.24;
+  overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .mascot-line:not(:empty) { animation: speech-in 310ms var(--ease) both; }
@@ -159,9 +161,8 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   translate: 0 -50%;
   color: #76695e;
   opacity: 0.75;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 .composer__field input:focus + .composer__suggestion,
@@ -432,7 +433,7 @@ body:has(.guide[data-mode='docking']) .page-header__mascot { opacity: 0; }
 .guide__scene > .close-button { position: absolute; z-index: 1; top: 0.55rem; right: 0.55rem; }
 .guide__story h2 { margin: 0; letter-spacing: -0.054em; }
 .guide__story h2:focus { outline: 0; }
-.guide__story p { margin: 0.55rem 0 0; color: #67564b; line-height: 1.48; }
+.guide__story p { margin: 0.55rem 0 0; color: #67564b; line-height: 1.48; overflow-wrap: anywhere; }
 .guide__actions { display: flex; gap: 0.4rem; justify-content: flex-end; }
 .guide__step { display: block; color: #806654; font-size: 0.76rem; font-variant-numeric: tabular-nums; }
 
@@ -531,6 +532,11 @@ body:has(.guide[data-mode='docking']) .page-header__mascot { opacity: 0; }
   .page-header__mascot { --mascot-size: 2.55rem; }
   .list-options { gap: 0.32rem; padding-inline: 0.44rem; }
   .list-options .sort select { font-size: 0.76rem; }
+}
+@media (max-width: 22rem) {
+  .composer__row .primary-button { width: 3.08rem; padding-inline: 0; }
+  .composer__row .plus-icon { width: 1.02rem; height: 1.02rem; }
+  .composer__submit-label { display: none; }
 }
 @media (max-height: 29rem) {
   .guide:is([data-mode='intro'], [data-mode='docking']) .guide__scene { gap: 0.7rem; padding-block: 2.25rem 1.15rem; }

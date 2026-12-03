@@ -377,7 +377,10 @@ function setListOptionsOpen(open) {
 
 function rotateSuggestions() {
   const hint = document.querySelector('#task-suggestion');
-  const suggestions = [hint.textContent, 'Вернуть книгу', 'Разобрать фото с выходных', 'Записаться к врачу', 'Придумать ужин', 'Узнать у бабушки рецепт пирога'];
+  const suggestions = [
+    hint.textContent, 'Вернуть книгу', 'Спасти бананы', 'Забрать посылку',
+    'Найти пару носку', 'Выгулять пса', 'Разморозить ужин',
+  ];
   let index = 0;
   setInterval(async () => {
     if (document.hidden || document.activeElement === input || input.value || reducedMotion.matches || document.body.classList.contains('guide-open')) return;
@@ -753,9 +756,9 @@ function showCelebration(count, preview = false) {
   celebrationHeading.textContent = preview ? 'Финал с Рыжиком' : 'Все задачи выполнены';
   celebrationCount.hidden = preview;
   celebrationCount.textContent = count + ' из ' + count;
-  const finaleLines = ['Список закрыт. Можно и чай.', 'Галочки на месте. Свободное время тоже.', 'Всё зачёркнуто. Хорошо звучит, правда?'];
-  celebrationLine.textContent = preview ? 'Так Рыжик отмечает последний пункт в списке.' :
-    count === 1 ? 'Одно дело с плеч. Тоже результат.' : finaleLines[count % finaleLines.length];
+  const finaleLines = ['Можно и чай.', 'До завтра, список.', 'Галочек хватит на сегодня.'];
+  celebrationLine.textContent = preview ? 'Так я радуюсь последней галочке.' :
+    count === 1 ? 'Первую галочку обвожу дважды.' : finaleLines[count % finaleLines.length];
   if (!reducedMotion.matches) {
     const spread = Math.min(window.innerWidth, window.innerHeight);
     const pieces = Array.from({ length: 26 }, (_, index) => {

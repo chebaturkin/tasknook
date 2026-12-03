@@ -45,11 +45,11 @@
         <div class="composer__row">
           <label class="visually-hidden" for="task-title">Новая задача</label>
           <div class="composer__field">
-            <input id="task-title" name="title" type="text" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" required>
-            <span id="task-suggestion" class="composer__suggestion" aria-hidden="true">Полить цветы</span>
+            <input id="task-title" name="title" type="text" placeholder="Название задачи" autocomplete="off" enterkeyhint="done" required>
+            <span id="task-suggestion" class="composer__suggestion" aria-hidden="true">Полить кактус</span>
           </div>
-          <button type="submit" class="primary-button">
-            <span class="plus-icon" aria-hidden="true"></span>Добавить
+          <button type="submit" class="primary-button" aria-label="Добавить">
+            <span class="plus-icon" aria-hidden="true"></span><span class="composer__submit-label" aria-hidden="true">Добавить</span>
           </button>
         </div>
         <details id="composer-plan" class="composer__plan">
@@ -201,7 +201,7 @@
         </div>
         <div id="guide-practice" hidden>
           <ul id="guide-practice-list" class="task-group__rows" aria-label="Тренировка свайпов"></ul>
-          <button type="button" id="guide-practice-delete" class="guide__alternative" hidden>Открыть удаление кнопкой</button>
+          <button type="button" id="guide-practice-delete" class="guide__alternative" hidden>Показать корзину</button>
         </div>
         <div class="guide__actions">
           <button type="button" id="guide-back" class="secondary-button" hidden>Назад</button>

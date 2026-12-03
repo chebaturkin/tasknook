@@ -5,41 +5,41 @@ export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v3';
 const steps = [
   {
     title: 'Привет, я Рыжик',
-    text: 'Это «Твой Задачник», тестовый проект Тимофея Чебатуркина. Я помогу разобрать список и довести побольше дел до галочки.',
+    text: 'Это тестовый проект Тимофея Чебатуркина. Я тут помогаю доводить дела до галочки.',
   },
   {
-    title: 'Договоримся о времени',
-    text: 'Для новой задачи хватит названия. Нажми «Запланировать» и посмотри, где указать день и время.',
+    title: 'Когда сделать?',
+    text: 'Нажми «Запланировать». Там дата и время.',
     target: '#composer-plan summary',
-    action: 'Планирование открыто.',
+    action: 'Дата и время здесь.',
   },
   {
-    title: 'Соберём дела на день',
-    text: 'Нажми на любой день. Календарь поставит его по центру и покажет дела на эту дату.',
+    title: 'Дела на день',
+    text: 'Нажми на дату. Останутся дела на этот день.',
     target: '#calendar-viewport',
-    action: 'День выбран.',
+    action: 'Показываю выбранный день.',
   },
   {
-    title: 'Попробуй свайп вправо',
-    text: 'Смахни учебную задачу вправо, чтобы отметить её. Мышью можно потянуть строку, а с клавиатуры — поставить галочку.',
-    action: 'Задача выполнена.',
+    title: 'Поставь галочку',
+    text: 'Смахни строку вправо или нажми галочку.',
+    action: 'Галочка на месте.',
   },
   {
-    title: 'Теперь свайп влево',
-    text: 'Смахни ту же строку влево и нажми на корзину. В твоём списке удаление можно будет отменить.',
-    action: 'Учебная задача убрана.',
+    title: 'Убери задачу',
+    text: 'Смахни влево и нажми корзину. В списке есть «Отменить».',
+    action: 'Корзина справилась.',
   },
 ];
 
 const addLines = [
-  'Записал. Теперь можно не держать это в голове.',
-  'На бумаге… ладно, почти.',
-  'Есть. Один пункт уже вышел из головы.',
+  'Записал. Почти ровно.',
+  'Есть. Можно забыть.',
+  'Записал. Без клякс.',
 ];
 const lastLines = [
-  'Осталось одно. Почти можно выдохнуть.',
-  'Ещё один пункт, и список можно закрыть.',
-  'Вижу финиш. Куда положить галочку?',
+  'Ещё одно. Чайник в курсе.',
+  'Одно дело. Я уже с кружкой.',
+  'Последнюю галочку берегу.',
 ];
 
 export function createGuide({ reducedMotion, showPreview, getSelectedDate, restoreDate }) {
@@ -61,7 +61,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   const exerciseTitle = document.createElement('span');
   exerciseTitle.className = 'task__edit task__body';
   exerciseTitle.tabIndex = -1;
-  exerciseTitle.textContent = 'Полить цветы';
+  exerciseTitle.textContent = 'Полить кактус';
   practiceRow.querySelector('.task__edit').replaceWith(exerciseTitle);
   practiceCheck.setAttribute('aria-label', 'Отметить учебную задачу');
   practiceDelete.setAttribute('aria-label', 'Удалить учебную задачу');
@@ -427,10 +427,10 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
 
   function reactToAdd(remaining, icon) {
     addCount += 1;
-    if (remaining === 5) react('Пять дел. Для начала хватит одного.');
-    else if (remaining === 8) react('Восемь дел. Что из этого займёт две минуты?');
+    if (remaining === 5) react('Пять дел. Берём одно.');
+    else if (remaining === 8) react('Восемь дел. Начнём с мелочи?');
     else if (addCount % 3 === 1) react(addLines[Math.floor(addCount / 3) % addLines.length], 'nod');
-    else if (icon === 'cup') react('Чай в списке. Тут я двумя лапами за.', 'wink');
+    else if (icon === 'cup') react('Чай? Я за.', 'wink');
     else react('', 'nod');
   }
 
@@ -439,17 +439,17 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
       react(lastLines[lastCount % lastLines.length], 'peek');
       lastCount += 1;
     } else if (total >= 4 && remaining === Math.floor(total / 2)) {
-      react('Половина позади. Дальше уже короче.', 'wave');
+      react('Половина уже с галочками.', 'wave');
     } else react('', 'wink');
   }
 
   function reactToReopen() {
-    if (reopenCount++ % 3 === 0) react('Вернули в список. Бывает, дело ещё не отпустило.', 'peek');
+    if (reopenCount++ % 3 === 0) react('Снова в работе. Бывает.', 'peek');
     else react('', 'nod');
   }
 
   function reactToUndo() {
-    if (undoCount++ % 3 === 0) react('Поймал. Задача снова на месте.', 'wave');
+    if (undoCount++ % 3 === 0) react('Вернул. Корзина переживёт.', 'wave');
   }
 
   root.classList.remove('intro-pending');
