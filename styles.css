@@ -37,7 +37,12 @@ html { background: var(--paper); }
 body { display: flow-root; min-height: 100vh; min-width: 0; margin: 0; color: var(--ink); }
 button, input, select, textarea { font: inherit; }
 button, select { cursor: pointer; }
-:focus-visible { outline: 2px solid #9b582d; outline-offset: 3px; }
+:focus-visible { outline: 1.5px solid #9b6749; outline-offset: 2px; }
+input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus {
+  outline: 0;
+  border-color: #b68b6e;
+  box-shadow: 0 0 0 1px #e9cbb5a1;
+}
 
 .visually-hidden {
   position: absolute;
@@ -359,26 +364,11 @@ input:focus { border-color: #bc7953; }
 .task {
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
-  align-items: center;
   min-width: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0.63rem 0.63rem 0 0;
   transition: background-color 170ms;
 }
-.task::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(100deg, #ffdab9, #fff5ea);
-  opacity: 0;
-  pointer-events: none;
-  content: '';
-}
-.task--just-done::before { animation: row-confirm 610ms var(--ease); }
-.task:focus-within { background: #f2ece4; }
 .task--new { animation: rise 270ms var(--ease) var(--enter-delay, 0ms) both; }
 .task--leaving { overflow: hidden; pointer-events: none; }
 .task__label {
@@ -457,10 +447,6 @@ input:focus { border-color: #bc7953; }
 .task:has(.task__toggle:checked) .task__title { color: var(--muted); text-decoration-color: #aa9380; }
 .task__delete:active, .search-toggle:active { transform: scale(0.9); }
 
-.trash-icon { position: relative; width: 1.05rem; height: 1.05rem; background: linear-gradient(currentColor, currentColor) center top / 0.33rem 1.4px no-repeat; }
-.trash-icon::before, .trash-icon::after { position: absolute; content: ''; }
-.trash-icon::before { inset: 0.35rem 0.14rem 0.07rem; border: 1.3px solid currentColor; border-top: 0; border-radius: 0 0 0.2rem 0.2rem; }
-.trash-icon::after { inset: 0.19rem 0 auto; height: 1.4px; border-radius: 1rem; background: currentColor; }
 
 .empty { padding: clamp(2.2rem, 7vw, 3.4rem) 0.24rem; }
 .empty__title { margin: 0; font-size: 1.15rem; font-weight: 650; letter-spacing: -0.03em; }
@@ -635,7 +621,6 @@ input:focus { border-color: #bc7953; }
   .composer__row { gap: 0.35rem; }
   .composer__row input { padding-inline: 0.64rem; }
   .primary-button { padding-inline: 0.67rem; }
-  .task { grid-template-columns: 2.55rem minmax(0, 1fr) 2.55rem; }
   .task__delete { width: 2.55rem; }
 }
 
