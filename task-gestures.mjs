@@ -1,10 +1,12 @@
-const REVEAL_WIDTH = 64;
+const DEFAULT_REVEAL_WIDTH = 64;
 const DEAD_ZONE = 10;
 const REVEAL_THRESHOLD = 40;
 
 export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = () => true } = {}) {
+  const revealWidth = parseFloat(getComputedStyle(list).getPropertyValue('--size-swipe-action')) || DEFAULT_REVEAL_WIDTH;
   let drag;
   let openRow;
+  let pressedOnOpenRow = false;
   let suppressClick = false;
   let clickTimer;
 
@@ -18,7 +20,12 @@ export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = (
     openRow = row;
     row.dataset.swipeOpen = '';
     row.querySelector('.task__swipe-delete').hidden = false;
-    moveRow(row, -REVEAL_WIDTH);
+    moveRow(row, -revealWidth);
+  }
+
+  function focusRow(row) {
+    const details = row.querySelector('.task__edit:not([hidden])');
+    (details ?? row.querySelector('.task__toggle')).focus({ preventScroll: true });
   }
 
   function closeDelete() {
@@ -30,13 +37,15 @@ export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = (
     delete row.dataset.swipeOpen;
     action.hidden = true;
     moveRow(row, 0);
-    if (restoreFocus && row.isConnected) row.querySelector('.task__edit').focus({ preventScroll: true });
+    if (restoreFocus && row.isConnected) focusRow(row);
   }
 
   document.addEventListener('pointerdown', (event) => {
     suppressClick = false;
+    pressedOnOpenRow = Boolean(openRow?.contains(event.target) && event.target.closest('.task__surface'));
     if (openRow && !openRow.contains(event.target)) closeDelete();
   }, { capture: true });
+  document.addEventListener('keydown', () => { pressedOnOpenRow = false; }, { capture: true });
 
   list.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || (event.pointerType === 'mouse' && (!allowMouse || event.button !== 0))) return;
@@ -49,7 +58,7 @@ export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = (
     row.toggleAttribute('data-swipe-restore', checkbox.checked);
     drag = {
       id: event.pointerId, row, checkbox, opened, startX: event.clientX, startY: event.clientY,
-      width: row.clientWidth, offset: opened ? -REVEAL_WIDTH : 0, active: false,
+      width: row.clientWidth, offset: opened ? -revealWidth : 0, active: false,
     };
   });
 
@@ -77,7 +86,7 @@ export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = (
 
     const distance = dx - Math.sign(dx) * DEAD_ZONE;
     const limit = Math.min(140, drag.width * 0.49);
-    const raw = drag.opened ? Math.min(0, -REVEAL_WIDTH + distance) : distance;
+    const raw = drag.opened ? Math.min(0, -revealWidth + distance) : distance;
     drag.offset = Math.max(-106, Math.min(limit, raw));
     moveRow(drag.row, drag.offset);
   });
@@ -96,7 +105,7 @@ export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = (
     }
 
     if (cancelled) {
-      moveRow(row, opened ? -REVEAL_WIDTH : 0);
+      moveRow(row, opened ? -revealWidth : 0);
       return;
     }
 
@@ -128,7 +137,7 @@ export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = (
   }, { capture: true });
 
   list.addEventListener('focusin', (event) => {
-    if (openRow?.contains(event.target) && event.target.matches(':focus-visible, .task__toggle') &&
+    if (!pressedOnOpenRow && openRow?.contains(event.target) && event.target.matches(':focus-visible, .task__toggle') &&
         event.target.closest('.task__surface')) closeDelete();
   });
 
@@ -136,7 +145,7 @@ export function bindTaskGestures(list, { allowMouse = false, canRevealDelete = (
     if (event.key === 'Escape' && openRow) {
       const row = openRow;
       closeDelete();
-      row.querySelector('.task__edit').focus();
+      focusRow(row);
       event.preventDefault();
     }
   });

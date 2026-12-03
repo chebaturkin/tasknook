@@ -1,6 +1,6 @@
 import { bindTaskGestures } from './task-gestures.mjs';
 
-export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v3';
+export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v4';
 
 const steps = [
   {
@@ -21,8 +21,8 @@ const steps = [
   },
   {
     title: 'Поставь галочку',
-    text: 'Смахни строку вправо или нажми галочку.',
-    action: 'Галочка на месте.',
+    text: 'Смахни строку вправо. В списке можно и нажать на название.',
+    action: 'Галочка на месте. Детали задачи открываются справа.',
   },
   {
     title: 'Убери задачу',
@@ -44,11 +44,16 @@ const lastLines = [
 
 export function createGuide({ reducedMotion, showPreview, getSelectedDate, restoreDate }) {
   const root = document.documentElement;
+  const sceneDuration = parseFloat(getComputedStyle(root).getPropertyValue('--motion-scene')) || 640;
   const workspace = document.querySelector('.workspace');
   const undoToast = document.querySelector('#undo-toast');
   const dialog = document.querySelector('#guide-dialog');
   const guideMascot = document.querySelector('#guide-mascot');
   const spotlight = document.querySelector('#guide-spotlight');
+  const opening = spotlight.firstElementChild;
+  const guideRegions = [...workspace.children];
+  const entryRow = document.querySelector('.composer__row');
+  const calendarHeader = document.querySelector('.calendar__header');
   const pointer = document.querySelector('#guide-pointer');
   const practice = document.querySelector('#guide-practice');
   const practiceList = document.querySelector('#guide-practice-list');
@@ -58,11 +63,8 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   const practiceRow = document.querySelector('#task-template').content.firstElementChild.cloneNode(true);
   const practiceCheck = practiceRow.querySelector('.task__toggle');
   const practiceDelete = practiceRow.querySelector('.task__swipe-delete');
-  const exerciseTitle = document.createElement('span');
-  exerciseTitle.className = 'task__edit task__body';
-  exerciseTitle.tabIndex = -1;
-  exerciseTitle.textContent = 'Полить кактус';
-  practiceRow.querySelector('.task__edit').replaceWith(exerciseTitle);
+  practiceRow.querySelector('.task__title').textContent = 'Полить кактус';
+  practiceRow.querySelector('.task__edit').hidden = true;
   practiceCheck.setAttribute('aria-label', 'Отметить учебную задачу');
   practiceDelete.setAttribute('aria-label', 'Удалить учебную задачу');
   practiceList.append(practiceRow);
@@ -79,6 +81,9 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   const replayToggle = document.querySelector('#replay-toggle');
   const replayOptions = document.querySelector('#replay-options');
   const stage = document.querySelector('#mascot-stage');
+  const pose = stage.querySelector('.mascot__jump');
+  const eyes = stage.querySelector('.mascot__eyes');
+  const hand = stage.querySelector('.mascot__arm--right');
   const line = document.querySelector('#mascot-line');
   let step = 0;
   let previousDate = '';
@@ -86,6 +91,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   let attemptedPlan = false;
   let attemptedDate = false;
   let frame = 0;
+  let openingBounds = '';
   let ready = false;
   let reopenCount = 0;
   let undoCount = 0;
@@ -95,6 +101,9 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   let entranceTimer;
   let lineTimer;
   let lastLine = 0;
+  let lastMotion = 0;
+  let mascotMotion;
+  let expressionMotion;
   let addCount = 0;
   let lastCount = 0;
 
@@ -138,34 +147,57 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     renderStep();
     if (!dialog.open) dialog.show();
     title.focus({ preventScroll: true });
-    markSeen();
   }
 
-  function revealWorkspace() {
+  function revealWorkspace(docking = false) {
     root.classList.remove('intro-stage');
-    workspace.inert = false;
-    undoToast.inert = false;
+    workspace.inert = docking;
+    undoToast.inert = docking;
     if (reducedMotion.matches) return;
     root.classList.add('intro-reveal');
     entranceTimer = setTimeout(() => root.classList.remove('intro-reveal'), 780);
   }
 
+  function setGuideRegion(target) {
+    for (const region of guideRegions) {
+      const current = Boolean(target && region.contains(target));
+      region.classList.toggle('guide-region', current);
+      region.inert = Boolean(target) && !current;
+    }
+    entryRow.inert = Boolean(target && plan.contains(target));
+    calendarHeader.inert = Boolean(target && calendar.closest('.calendar').contains(target));
+  }
+
+  function anchorMascot(rect) {
+    const size = 48;
+    const width = document.documentElement.clientWidth;
+    const safeTop = parseFloat(getComputedStyle(document.body).paddingTop);
+    if (rect.right < width - size - 13) {
+      return { x: rect.right + 7, y: Math.max(safeTop + 4, rect.top + (rect.height - size) / 2), size };
+    }
+    return {
+      x: Math.max(8, Math.min(rect.right - size, width - size - 5)),
+      y: Math.max(safeTop + 4, rect.top - size - 4),
+      size,
+    };
+  }
+
   async function dockMascot() {
     if (dialog.dataset.mode !== 'intro') return;
     const source = guideMascot.getBoundingClientRect();
-    const destination = stage.querySelector('.page-header__mascot').getBoundingClientRect();
+    const destination = anchorMascot(plan.querySelector('summary').getBoundingClientRect());
     dialog.dataset.mode = 'docking';
-    revealWorkspace();
+    revealWorkspace(true);
 
-    if (!reducedMotion.matches && source.width && destination.width) {
-      const x = destination.x + (destination.width - source.width) / 2 - source.x;
-      const y = destination.y + (destination.height - source.height) / 2 - source.y;
-      const scale = destination.width / source.width;
+    if (!reducedMotion.matches && source.width) {
+      const x = destination.x + (destination.size - source.width) / 2 - source.x;
+      const y = destination.y + (destination.size - source.height) / 2 - source.y;
+      const scale = destination.size / source.width;
       docking = guideMascot.animate([
         { transform: 'translate(0, 0) scale(1)' },
         { transform: 'translate(' + x * 0.3 + 'px, ' + (y * 0.3 - 25) + 'px) scale(0.94) rotate(-8deg)', offset: 0.3 },
         { transform: 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')' },
-      ], { duration: 640, easing: 'cubic-bezier(.36,.1,.25,1)', fill: 'forwards' });
+      ], { duration: sceneDuration, easing: 'cubic-bezier(.36,.1,.25,1)', fill: 'forwards' });
       try {
         await docking.finished;
       } catch {
@@ -177,6 +209,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     docking?.cancel();
     docking = null;
     dialog.dataset.mode = 'coach';
+    workspace.inert = false;
     step = 1;
     const active = document.activeElement;
     renderStep(active === document.body || dialog.contains(active));
@@ -187,6 +220,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
     highlighted?.classList.remove('guide-target');
     highlighted = current.target ? document.querySelector(current.target) : null;
     highlighted?.classList.add('guide-target');
+    if (step) setGuideRegion(highlighted ?? practice);
     indicator.textContent = step ? step + ' / ' + (steps.length - 1) : '';
     title.textContent = current.title;
     text.textContent = current.text;
@@ -216,7 +250,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
       const area = highlighted.getBoundingClientRect();
       const usableTop = parseFloat(getComputedStyle(document.body).paddingTop) + 10;
       if (area.top < usableTop || area.bottom > dialog.getBoundingClientRect().top - 14) {
-        window.scrollBy({ top: area.top - usableTop - 14, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+        window.scrollBy({ top: area.top - usableTop - 12, behavior: 'instant' });
       }
     }
     scheduleSpotlight();
@@ -242,26 +276,22 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
   function positionSpotlight() {
     const target = highlighted ?? practice;
     const rect = target.getBoundingClientRect();
-    const width = document.documentElement.clientWidth;
-    const height = innerHeight;
-    const left = Math.max(0, rect.left - 6);
-    const top = Math.max(0, rect.top - 5);
-    const right = Math.min(width, rect.right + 6);
-    const bottom = Math.min(height, rect.bottom + 5);
     spotlight.hidden = false;
     spotlight.classList.toggle('guide-spotlight--practice', !highlighted);
-    const radius = Math.max(0, Math.min(12, (right - left) / 2, (bottom - top) / 2));
-    const opening = [
-      'M', left + radius, top, 'H', right - radius, 'Q', right, top, right, top + radius,
-      'V', bottom - radius, 'Q', right, bottom, right - radius, bottom,
-      'H', left + radius, 'Q', left, bottom, left, bottom - radius,
-      'V', top + radius, 'Q', left, top, left + radius, top, 'Z',
-    ].join(' ');
-    spotlight.style.clipPath = highlighted ?
-      'path(evenodd, "M 0 0 H ' + width + ' V ' + height + ' H 0 Z ' + opening + '")' : '';
-    const safeTop = parseFloat(getComputedStyle(document.body).paddingTop);
-    const x = Math.max(8, Math.min(right - 43, width - 49));
-    const y = Math.max(safeTop + 4, top - 48);
+    if (highlighted) {
+      const left = Math.round(Math.max(0, rect.left - 5));
+      const top = Math.round(Math.max(0, rect.top - 5));
+      const width = Math.round(Math.min(document.documentElement.clientWidth - left, rect.width + 10));
+      const height = Math.max(0, Math.round(Math.min(innerHeight - top, rect.height + 10)));
+      const nextBounds = [left, top, width, height].join(' ');
+      if (nextBounds !== openingBounds) {
+        opening.style.width = width + 'px';
+        opening.style.height = height + 'px';
+        opening.style.transform = 'translate(' + left + 'px, ' + top + 'px)';
+        openingBounds = nextBounds;
+      }
+    }
+    const { x, y } = anchorMascot(rect);
     pointer.hidden = false;
     pointer.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
     pointer.classList.toggle('guide-pointer--pushed', ready);
@@ -287,6 +317,7 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
       if (step !== 1 || dialog.dataset.mode !== 'coach') return;
       highlighted?.classList.remove('guide-target');
       highlighted = plan;
+      setGuideRegion(plan);
       allowNext();
       if (!event.detail) next.focus({ preventScroll: true });
     });
@@ -335,19 +366,23 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
 
   document.querySelector('#guide-skip').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
-    const introSkipped = dialog.dataset.mode === 'intro';
+    const interruptedIntro = ['intro', 'docking'].includes(dialog.dataset.mode);
+    markSeen();
     docking?.cancel();
     docking = null;
     delete dialog.dataset.mode;
     spotlight.hidden = true;
+    openingBounds = '';
     pointer.hidden = true;
+    setGuideRegion(null);
+    undoToast.inert = false;
     practiceRow.classList.remove('task--just-done');
     if (attemptedPlan) plan.open = previousPlanOpen;
     if (attemptedDate) restoreDate(previousDate);
     highlighted?.classList.remove('guide-target');
     highlighted = null;
     document.body.classList.remove('guide-open');
-    if (introSkipped) revealWorkspace();
+    if (interruptedIntro) revealWorkspace();
 
     if (!returnFocus || document.querySelector('#edit-dialog[open], #celebration[open]')) return;
     const active = document.activeElement;
@@ -410,11 +445,38 @@ export function createGuide({ reducedMotion, showPreview, getSelectedDate, resto
 
   function react(message, mood = 'hop') {
     if (dialog.open) return;
-    if (!reducedMotion.matches) {
-      stage.classList.remove('mascot-stage--reacting');
-      stage.dataset.mood = mood;
-      void stage.offsetWidth;
-      stage.classList.add('mascot-stage--reacting');
+    if (!reducedMotion.matches && Date.now() - lastMotion > 240) {
+      lastMotion = Date.now();
+      mascotMotion?.cancel();
+      expressionMotion?.cancel();
+
+      const poses = {
+        hop: 'translateY(-5px) rotate(6deg) scale(0.98, 1.035)',
+        nod: 'translateY(2px) rotate(5deg) scale(1.02, 0.96)',
+        peek: 'translateX(3px) rotate(8deg)',
+        wink: 'rotate(-3deg)',
+        wave: 'rotate(-5deg) translateX(1px)',
+      };
+      mascotMotion = pose.animate([
+        { transform: 'none' },
+        { transform: poses[mood], offset: 0.4 },
+        { transform: 'none' },
+      ], { duration: 380, easing: 'cubic-bezier(.21,.78,.32,1)' });
+      const expression = mood === 'wave' ? hand : eyes;
+      if (mood === 'wave') {
+        expressionMotion = expression.animate([
+          { transform: 'rotate(-32deg)' },
+          { transform: 'rotate(-84deg)', offset: 0.37 },
+          { transform: 'rotate(-65deg)', offset: 0.63 },
+          { transform: 'rotate(-32deg)' },
+        ], { duration: 480, easing: 'ease-in-out' });
+      } else if (mood === 'wink') {
+        expressionMotion = expression.animate([
+          { transform: 'none' },
+          { transform: 'scaleY(0.12)', offset: 0.46 },
+          { transform: 'none' },
+        ], { duration: 210, easing: 'ease-in-out' });
+      }
     }
     if (!message || Date.now() - lastLine < 6000) return;
 

@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light;
+
+  --color-page: #f8f7f3;
+  --color-surface: #fffdfa;
+  --color-quiet: #f2ece3;
+  --color-line: #e3dace;
+  --color-field-border: #b7a698;
+  --color-outline: #8d7261;
+  --color-text: #2d2721;
+  --color-muted: #675b50;
+
+  --color-accent: #f3ac7d;
+  --color-accent-hover: #f8b989;
+  --color-accent-ink: #59351f;
+  --color-selected: #fae3d0;
+  --color-selected-border: #c89472;
+  --color-rust: #a65532;
+  --color-focus: #935737;
+  --color-track: #e9ded0;
+
+  --color-danger-surface: #f1e0db;
+  --color-danger-hover: #ebd0c7;
+  --color-danger-ink: #773b32;
+
+  --color-stage: #36261f;
+  --color-stage-light: #56392b;
+  --color-inverse: #fff8ee;
+  --color-overlay: rgb(45 39 33 / 30%);
+  --shadow-raised: 0 8px 24px rgb(45 39 33 / 12%);
+
+  --typeface: Onest, system-ui, sans-serif;
+  --text-caption: 0.75rem;
+  --text-ui: 0.875rem;
+  --text-body: 1rem;
+  --text-heading: 1.25rem;
+  --text-display: clamp(2rem, 8vw, 3.5rem);
+  --text-leading: 1.45;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-full: 999px;
+  --size-control: 2.75rem;
+  --size-entry: 3rem;
+  --size-row: 3.5rem;
+  --size-day: 4.25rem;
+  --size-day-short: 3.75rem;
+  --size-day-rise: 0.75rem;
+  --size-swipe-action: 64px;
+
+  --motion-fast: 140ms;
+  --motion-normal: 200ms;
+  --motion-settle: 320ms;
+  --motion-scene: 640ms;
+  --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
+  --ease-spring: cubic-bezier(0.21, 0.78, 0.32, 1.04);
+}

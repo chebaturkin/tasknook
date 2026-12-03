@@ -16,7 +16,7 @@
   max-height: calc(100dvh - var(--mini-top) - var(--mini-bottom) - 1.25rem);
 }
 
-.telegram-mini-app .guide[data-mode='intro'] .guide__scene {
+.telegram-mini-app .guide:is([data-mode='intro'], [data-mode='docking']) .guide__scene {
   padding: max(3rem, var(--mini-top)) max(1.4rem, var(--mini-right))
     max(3rem, var(--mini-bottom)) max(1.4rem, var(--mini-left));
 }
@@ -40,9 +40,9 @@
 
 @media (max-width: 45rem) {
   .telegram-mini-app .edit-dialog {
-    padding-right: max(1.05rem, var(--mini-right));
-    padding-bottom: max(1rem, var(--mini-bottom));
-    padding-left: max(1.05rem, var(--mini-left));
+    padding-right: max(var(--space-4), var(--mini-right));
+    padding-bottom: max(var(--space-4), var(--mini-bottom));
+    padding-left: max(var(--space-4), var(--mini-left));
     max-height: calc(100dvh - var(--mini-top) - 0.65rem);
   }
 }

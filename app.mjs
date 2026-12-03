@@ -12,6 +12,10 @@ const form = document.querySelector('#task-form');
 const input = document.querySelector('#task-title');
 const planner = document.querySelector('#composer-plan');
 const list = document.querySelector('#task-list');
+const dayResults = document.querySelector('#day-results');
+const heroProgress = document.querySelector('.progress');
+const header = document.querySelector('.page-header');
+const headerMascot = document.querySelector('.page-header__mascot');
 const taskTemplate = document.querySelector('#task-template');
 const groupTemplate = document.querySelector('#group-template');
 const summary = document.querySelector('#task-summary');
@@ -47,6 +51,9 @@ const celebrationHeading = document.querySelector('#celebration-heading');
 const celebrationLine = document.querySelector('#celebration-line');
 const celebrationParticles = document.querySelector('#celebration-particles');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const motion = getComputedStyle(document.documentElement);
+const settleDuration = parseFloat(motion.getPropertyValue('--motion-settle')) || 320;
+const stateDuration = parseFloat(motion.getPropertyValue('--motion-normal')) || 200;
 const plural = new Intl.PluralRules('ru');
 
 const taskWords = { one: 'задача', few: 'задачи', many: 'задач', other: 'задачи' };
@@ -57,6 +64,8 @@ let selectedDate = '';
 let editingTask = null;
 let deletedTask = null;
 let resultsAnimation;
+let resultsResize;
+let headerMotion;
 let celebrationTimer;
 let handledInvalid = false;
 
@@ -341,9 +350,11 @@ editDialog.addEventListener('close', () => {
 });
 
 function selectDay(key) {
+  const dayDirection = selectedDate && key ? Math.sign(key.localeCompare(selectedDate)) : 0;
+  const teaching = document.body.classList.contains('guide-open');
   setSelectedDate(key);
-  renderView({ animate: true });
-  if (key) dateRail.showDay(key);
+  renderView({ animate: !teaching, dayDirection });
+  if (key) dateRail.showDay(key, { instant: teaching });
 }
 
 function setSelectedDate(key) {
@@ -385,14 +396,14 @@ function rotateSuggestions() {
   setInterval(async () => {
     if (document.hidden || document.activeElement === input || input.value || reducedMotion.matches || document.body.classList.contains('guide-open')) return;
     const out = hint.animate(
-      [{ opacity: 0.75, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }],
+      [{ opacity: 0.9, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }],
       { duration: 150, easing: 'ease-in' },
     );
     await out.finished;
     index = (index + 1) % suggestions.length;
     hint.textContent = suggestions[index];
     hint.animate(
-      [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 0.75, transform: 'translateY(0)' }],
+      [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 0.9, transform: 'translateY(0)' }],
       { duration: 230, easing: 'ease-out' },
     );
   }, 3600);
@@ -402,7 +413,11 @@ function currentResults() {
   return selectTasks(tasks, { status, date: selectedDate, query: search.value, sort: sort.value });
 }
 
-function renderResults({ animate = false, entering = [] } = {}) {
+function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
+  const switching = animate && dayDirection !== undefined && !reducedMotion.matches;
+  const previousHeight = switching ? dayResults.getBoundingClientRect().height : 0;
+  resultsAnimation?.cancel();
+  resultsResize?.cancel();
   const focused = document.activeElement;
   const focusedRow = focused?.closest('.task');
   const visible = currentResults();
@@ -431,10 +446,20 @@ function renderResults({ animate = false, entering = [] } = {}) {
   }
 
   if (animate && !reducedMotion.matches) {
-    resultsAnimation?.cancel();
+    const duration = switching ? settleDuration : stateDuration;
+    const motion = dayDirection ? 'translateX(' + dayDirection * 12 + 'px)' : 'translateY(5px)';
+    if (switching) {
+      const currentHeight = dayResults.getBoundingClientRect().height;
+      if (Math.abs(previousHeight - currentHeight) > 2) {
+        resultsResize = dayResults.animate([
+          { height: previousHeight + 'px', overflow: 'clip' },
+          { height: currentHeight + 'px', overflow: 'clip' },
+        ], { duration, easing: 'cubic-bezier(.2,.65,.3,1)' });
+      }
+    }
     resultsAnimation = (list.hidden ? empty : list).animate(
-      [{ opacity: 0.45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }],
-      { duration: 180, easing: 'ease-out' },
+      [{ opacity: switching ? 0.25 : 0.65, transform: motion }, { opacity: 1, transform: 'none' }],
+      { duration, easing: 'cubic-bezier(.2,.65,.3,1)' },
     );
   }
 }
@@ -495,6 +520,7 @@ function buildRow(task) {
   const icon = row.querySelector('.task__icon');
   icon.hidden = !task.icon;
   if (task.icon) icon.dataset.icon = task.icon;
+  row.querySelector('.task__more').hidden = Boolean(task.icon);
 
   const date = row.querySelector('.task__date');
   const estimate = row.querySelector('.task__estimate');
@@ -509,6 +535,7 @@ function buildRow(task) {
   if (!metadata.hidden) {
     metadata.id = 'task-meta-' + task.id;
     edit.setAttribute('aria-describedby', metadata.id);
+    checkbox.setAttribute('aria-describedby', metadata.id);
   }
   row.querySelector('.task__swipe-delete').setAttribute('aria-label', 'Удалить задачу «' + task.title + '»');
   return row;
@@ -532,6 +559,7 @@ function updateOverview() {
     button.querySelector('.status-nav__count').textContent = counts[button.dataset.status];
   }
 
+  placeHeaderMascot(!tasks.length, !scoped.length);
   doneCount.textContent = done;
   totalCount.textContent = scoped.length;
   summary.textContent = done + ' из ' + scoped.length + ' задач';
@@ -543,6 +571,24 @@ function updateOverview() {
     for (const group of list.querySelectorAll('.task-group')) updateGroupProgress(group, stats.get(group.dataset.date));
   }
   renderCalendar();
+}
+
+function placeHeaderMascot(empty, hideProgress) {
+  const next = String(empty);
+  const shouldMove = header.dataset.empty && header.dataset.empty !== next &&
+    !reducedMotion.matches && !document.body.classList.contains('guide-open');
+  const before = shouldMove ? headerMascot.getBoundingClientRect().left : 0;
+  header.dataset.empty = next;
+  heroProgress.hidden = hideProgress;
+  if (!shouldMove) return;
+
+  headerMotion?.cancel();
+  const delta = before - headerMascot.getBoundingClientRect().left;
+  if (Math.abs(delta) < 1) return;
+  headerMotion = headerMascot.animate([
+    { transform: 'translateX(' + delta + 'px)' },
+    { transform: 'none' },
+  ], { duration: settleDuration, easing: 'cubic-bezier(.2,.65,.3,1)' });
 }
 
 function updateListVisibility() {

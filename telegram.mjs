@@ -51,7 +51,7 @@ function setupClient(client) {
   client.onEvent('safeAreaChanged', updateInsets);
   client.onEvent('contentSafeAreaChanged', updateInsets);
 
-  const paper = getComputedStyle(root).getPropertyValue('--paper').trim();
+  const paper = getComputedStyle(root).getPropertyValue('--color-page').trim();
   if (client.isVersionAtLeast('6.10')) client.setHeaderColor(paper);
   if (client.isVersionAtLeast('6.1')) client.setBackgroundColor?.(paper);
   if (client.isVersionAtLeast('7.10')) client.setBottomBarColor?.(paper);

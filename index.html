@@ -8,13 +8,14 @@
     <title>Твой Задачник</title>
     <script>
       try {
-        if (!localStorage.getItem('chebaturkin.todo-list.guide.v3')) {
+        if (!localStorage.getItem('chebaturkin.todo-list.guide.v4')) {
           document.documentElement.classList.add('intro-pending');
           setTimeout(() => document.documentElement.classList.remove('intro-pending'), 1350);
         }
       } catch {}
     </script>
     <link rel="icon" href="./assets/icon.png" type="image/png">
+    <link rel="stylesheet" href="./design-tokens.css">
     <link rel="stylesheet" href="./styles.css">
     <link rel="stylesheet" href="./illustrations.css">
     <link rel="stylesheet" href="./interaction.css">
@@ -70,7 +71,7 @@
         <div class="calendar__header">
           <h2 id="week-range">Неделя</h2>
           <div class="calendar__controls">
-            <button type="button" id="clear-day" class="calendar__reset" hidden>Сбросить день</button>
+            <button type="button" id="clear-day" class="calendar__reset" hidden>Все дни</button>
             <button type="button" id="prev-week" class="week-button" aria-label="Предыдущая неделя"><span aria-hidden="true"></span></button>
             <button type="button" id="next-week" class="week-button week-button--next" aria-label="Следующая неделя"><span aria-hidden="true"></span></button>
           </div>
@@ -122,11 +123,13 @@
           <p id="storage-message" class="storage-message" hidden>Браузер не смог сохранить изменения. Они могут пропасть после перезагрузки.</p>
           <p id="visible-count" class="visually-hidden" aria-live="polite">0 задач</p>
 
-          <div id="task-list" class="task-list" hidden></div>
-          <div id="task-empty" class="empty">
-            <p class="empty__title" id="empty-title">Пока нет задач</p>
-            <p class="empty__text" id="empty-text">Добавь свою или открой пример.</p>
-            <button type="button" id="show-example" class="empty__action">Открыть пример</button>
+          <div id="day-results" class="day-results">
+            <div id="task-list" class="task-list" hidden></div>
+            <div id="task-empty" class="empty">
+              <p class="empty__title" id="empty-title">Пока нет задач</p>
+              <p class="empty__text" id="empty-text">Добавь свою или открой пример.</p>
+              <button type="button" id="show-example" class="empty__action">Открыть пример</button>
+            </div>
           </div>
           <noscript>Включи JavaScript, чтобы добавлять и сохранять задачи.</noscript>
         </section>
@@ -188,7 +191,7 @@
       </form>
     </dialog>
 
-    <div id="guide-spotlight" class="guide-spotlight" aria-hidden="true" hidden></div>
+    <div id="guide-spotlight" class="guide-spotlight" aria-hidden="true" hidden><span class="guide-spotlight__window"></span></div>
     <div id="guide-pointer" class="guide-pointer" data-mascot aria-hidden="true" hidden></div>
     <dialog id="guide-dialog" class="guide" aria-labelledby="guide-title" aria-describedby="guide-text">
       <div class="guide__scene">
@@ -236,16 +239,17 @@
           <label class="task__label">
             <input class="task__toggle" type="checkbox">
             <span class="task__check" aria-hidden="true"></span>
-          </label>
-          <button class="task__edit task__body" type="button" aria-label="Изменить задачу" aria-haspopup="dialog">
-            <span class="task__line">
+            <span class="task__body">
               <span class="task__title"></span>
+              <span class="task__metadata" hidden>
+                <span class="task__date" hidden></span><span class="task__estimate" hidden></span>
+              </span>
             </span>
-            <span class="task__metadata" hidden>
-              <span class="task__date" hidden></span><span class="task__estimate" hidden></span>
-            </span>
+          </label>
+          <button class="task__edit" type="button" title="Детали задачи" aria-label="Изменить задачу" aria-haspopup="dialog">
+            <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
+            <span class="task__more" aria-hidden="true"></span>
           </button>
-          <span class="task-glyph task__icon" aria-hidden="true" hidden></span>
         </div>
       </li>
     </template>
@@ -264,7 +268,7 @@
     </template>
 
     <template id="day-template">
-      <button type="button" class="calendar-day" aria-pressed="false">
+      <button type="button" class="calendar-day" aria-pressed="false" tabindex="-1">
         <span class="calendar-day__number" aria-hidden="true"></span>
         <span class="calendar-day__weekday" aria-hidden="true"></span>
         <span class="calendar-day__dot" aria-hidden="true"></span>

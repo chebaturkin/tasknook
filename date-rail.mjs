@@ -16,6 +16,7 @@ export function createDateRail({ viewport, track, selector, template, title, pre
   let buttons = [];
   let byDate = new Map();
   let scrollFrame;
+  let tabStop;
   let edgeTimer;
   let gesture;
   let blockClick = false;
@@ -61,7 +62,10 @@ export function createDateRail({ viewport, track, selector, template, title, pre
   function updateTabStop() {
     const focused = document.activeElement?.closest('.calendar-day');
     const stop = track.contains(focused) ? focused : byDate.get(centerKey);
-    for (const button of buttons) button.tabIndex = button === stop ? 0 : -1;
+    if (stop === tabStop) return;
+    if (tabStop) tabStop.tabIndex = -1;
+    if (stop) stop.tabIndex = 0;
+    tabStop = stop;
   }
 
   function positionSelector() {
@@ -91,7 +95,7 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     updateButtons();
   }
 
-  function showDay(key, { focus = false } = {}) {
+  function showDay(key, { focus = false, instant = false } = {}) {
     const position = buttons.indexOf(byDate.get(key));
     if (position < 0 || canExtend(position)) rebuild(key);
     const button = byDate.get(key);
@@ -99,7 +103,7 @@ export function createDateRail({ viewport, track, selector, template, title, pre
       button.focus({ preventScroll: true });
       updateTabStop();
     }
-    centerOn(button, reducedMotion.matches ? 'instant' : 'smooth');
+    centerOn(button, instant || reducedMotion.matches ? 'instant' : 'smooth');
   }
 
   function centerIndex() {
