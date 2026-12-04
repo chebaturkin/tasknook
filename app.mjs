@@ -593,7 +593,7 @@ function updateOverview() {
   heroProgress.setAttribute('aria-hidden', String(!scoped.length));
   doneCount.textContent = done;
   totalCount.textContent = scoped.length;
-  summary.textContent = done + ' из ' + scoped.length + ' задач';
+  summary.textContent = done + ' из ' + scoped.length + (scoped.length === 1 ? ' задачи' : ' задач');
   progress.style.setProperty('--fill', scoped.length ? done / scoped.length : 0);
   progress.style.setProperty('--segment', (100 / Math.min(scoped.length || 5, 8)) + '%');
   if (!selectedDate) {
@@ -621,7 +621,7 @@ function updateListVisibility({ animateSwap = true } = {}) {
     else if (status === 'done') emptyTitle.textContent = 'Выполненных задач пока нет';
     else if (status === 'open') emptyTitle.textContent = 'Задач в работе нет';
     else emptyTitle.textContent = 'Пока нет задач';
-    const hint = query ? 'Попробуй другой запрос.' : isNew ? 'Добавь свою или открой пример.' : '';
+    const hint = query ? 'Попробуй другой запрос.' : isNew ? 'Запиши первое дело или открой пример.' : '';
     if (hint) emptyText.textContent = hint;
     emptyHintDisclosure.setOpen(Boolean(hint), { animate: !swapped && !teaching });
     exampleDisclosure.setOpen(isNew, { animate: !swapped && !teaching });

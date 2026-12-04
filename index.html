@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Твой Задачник помогает записывать дела и планировать неделю.">
-    <meta name="theme-color" content="#f8f7f3">
+    <meta name="theme-color" content="#faf9f5">
     <title>Твой Задачник</title>
     <script>
       try {
@@ -29,14 +29,14 @@
         <h1 class="visually-hidden">Твой Задачник</h1>
         <div class="mascot-stage" id="mascot-stage">
           <button class="page-header__mascot mascot-button" type="button" aria-label="Поговорить с Рыжиком" data-mascot></button>
-          <p id="mascot-line" class="mascot-line" role="status"><span class="mascot-line__phrase">Привет! С чего начнём?</span></p>
+          <p id="mascot-line" class="mascot-line" role="status"><span class="mascot-line__phrase">С чего начнём?</span></p>
         </div>
         <aside class="progress" aria-labelledby="progress-heading" aria-hidden="true">
           <div class="progress__caption">
             <h2 id="progress-heading">Выполнено</h2>
             <p class="progress__count">
               <span class="visually-hidden" id="task-summary">0 из 0 задач</span>
-              <strong id="task-done" aria-hidden="true">0</strong><span aria-hidden="true"> / <span id="task-total">0</span></span>
+              <strong id="task-done" aria-hidden="true">0</strong><span aria-hidden="true"> из <span id="task-total">0</span></span>
             </p>
           </div>
           <div class="progress__track" id="task-progress" aria-hidden="true"></div>
@@ -138,7 +138,7 @@
             <div id="task-list" class="task-list" hidden></div>
             <div id="task-empty" class="empty">
               <p class="empty__title" id="empty-title">Пока нет задач</p>
-              <p class="empty__text" id="empty-text">Добавь свою или открой пример.</p>
+              <p class="empty__text" id="empty-text">Запиши первое дело или открой пример.</p>
               <button type="button" id="show-example" class="empty__action">Открыть пример</button>
             </div>
           </div>
