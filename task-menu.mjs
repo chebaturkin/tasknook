@@ -44,7 +44,6 @@ export function createTaskMenu({ dialog, onAction, onOpen, isAvailable = () => t
     const above = rect.top - height - 5;
     const useAbove = practiceFits || (below + height > bottomEdge && above >= topEdge);
     const top = practiceFits ? aboveCoach - height : useAbove ? above : below;
-    dialog.dataset.side = useAbove ? 'above' : 'below';
     dialog.style.left = Math.max(leftEdge, Math.min(rect.right - width, rightEdge - width)) + 'px';
     dialog.style.top = Math.max(topEdge, Math.min(top, limit - height)) + 'px';
   }

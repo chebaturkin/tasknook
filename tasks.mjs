@@ -39,11 +39,12 @@ export function restoreTask(tasks, task) {
   return [...tasks, task].sort(compareNewest);
 }
 
-export function selectTasks(tasks, { status = 'all', date = '', query = '', sort = 'newest' } = {}) {
+export function selectTasks(tasks, { status = 'all', date = '', before = '', query = '', sort = 'newest' } = {}) {
   const search = query.trim().toLocaleLowerCase('ru');
   const visible = tasks.filter((task) =>
     (status === 'all' || task.done === (status === 'done')) &&
     (!date || task.date === date) &&
+    (!before || (task.date && task.date < before)) &&
     (!search || task.title.toLocaleLowerCase('ru').includes(search)),
   );
 

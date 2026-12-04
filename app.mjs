@@ -56,7 +56,6 @@ const celebrationLine = document.querySelector('#celebration-line');
 const celebrationParticles = document.querySelector('#celebration-particles');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = getComputedStyle(document.documentElement);
-const settleDuration = parseFloat(motion.getPropertyValue('--motion-settle')) || 280;
 const stateDuration = parseFloat(motion.getPropertyValue('--motion-normal')) || 200;
 const briefDuration = parseFloat(motion.getPropertyValue('--motion-fast')) || 140;
 const inkDuration = parseFloat(motion.getPropertyValue('--motion-ink')) || 235;
@@ -64,12 +63,14 @@ const easing = motion.getPropertyValue('--ease').trim();
 const plural = new Intl.PluralRules('ru');
 const initialUrl = new URL(window.location.href);
 const incomingTemplate = readTemplateId(initialUrl);
+const previousTasksToggle = document.querySelector('#previous-tasks');
 
 const taskWords = { one: 'задача', few: 'задачи', many: 'задач', other: 'задачи' };
 const pendingWrites = [];
 let tasks = [];
 let status = 'all';
 let selectedDate = '';
+let previousOnly = false;
 let editingTask = null;
 let deletedTask = null;
 let resultsAnimation;
@@ -101,7 +102,6 @@ for (const options of document.querySelectorAll('.icon-options')) buildIconOptio
 const plannerDisclosure = createDetailsDisclosure(planner, { reducedMotion });
 const filterDisclosure = createPanelDisclosure(listOptions, { reducedMotion, trigger: listOptionsToggle });
 const undoDisclosure = createPanelDisclosure(undoToast, { reducedMotion, layout: 'floating' });
-const clearDayDisclosure = createPanelDisclosure(clearDay, { reducedMotion, layout: 'inline' });
 const resetDisclosure = createPanelDisclosure(resetListOptions, { reducedMotion, trigger: listOptionsToggle });
 const storageDisclosure = createPanelDisclosure(storageMessage, { reducedMotion });
 const editorMessageDisclosure = createPanelDisclosure(editMessage, { reducedMotion });
@@ -146,17 +146,19 @@ const templateLibrary = createTemplateLibrary({
   },
   didImport(entries) {
     tasks = loadTasks(window.localStorage);
-    status = 'all';
-    search.value = '';
-    setSelectedDate('');
+    clearTaskViewFilters();
     renderView({ entering: entries.map(({ id }) => id) });
     findRow(entries[0].id)?.querySelector('.task__toggle').focus();
     telegram.acknowledge();
     announcement.textContent = 'Добавлено ' + taskCount(entries.length) + ' из шаблона.';
     guide.reactToImport();
   },
+  showTasks() {
+    clearTaskViewFilters();
+    renderView();
+    document.querySelector('#list-heading').focus();
+  },
 });
-rotateSuggestions();
 
 reducedMotion.addEventListener('change', () => {
   if (!reducedMotion.matches) return;
@@ -174,6 +176,8 @@ window.addEventListener('storage', (event) => {
   refreshFromStorage();
   templateLibrary.refresh();
 });
+window.addEventListener('focus', refreshCalendarDay);
+document.addEventListener('visibilitychange', refreshCalendarDay);
 
 input.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.isComposing) return;
@@ -232,9 +236,15 @@ for (const [index, tab] of editorTabs.entries()) {
 
 statusNav.addEventListener('click', (event) => {
   const button = event.target.closest('[data-status]');
-  if (!button || status === button.dataset.status) return;
+  if (!button || (!previousOnly && status === button.dataset.status)) return;
 
+  previousOnly = false;
   status = button.dataset.status;
+  renderView({ animate: true });
+});
+
+previousTasksToggle.addEventListener('click', () => {
+  previousOnly = !previousOnly;
   renderView({ animate: true });
 });
 
@@ -248,6 +258,7 @@ listOptions.addEventListener('keydown', (event) => {
 });
 resetListOptions.addEventListener('click', () => {
   status = 'all';
+  previousOnly = false;
   search.value = '';
   sort.value = 'schedule';
   renderView({ animate: true });
@@ -281,7 +292,7 @@ list.addEventListener('change', (event) => {
   }
   updateTasks(next, (storage) => saveTaskDone(storage, id, checked));
   if (checked) telegram.completeTask();
-  if (status !== 'all') {
+  if (status !== 'all' || previousOnly) {
     focusNeighbor(row, '.task__toggle');
     removeRow(row, { delay: checked ? Math.round(inkDuration / 2) : 0 });
   }
@@ -412,13 +423,11 @@ editDialog.addEventListener('close', () => {
 function selectDay(key) {
   const dayDirection = key ? Math.sign(key.localeCompare(selectedDate || dateRail.centered)) || 1 : -1;
   const teaching = document.body.classList.contains('guide-open');
+  if (key && !teaching) previousOnly = false;
   setSelectedDate(key);
   renderView({ animate: !teaching, dayDirection });
   if (key) dateRail.showDay(key, { instant: teaching });
-  if (!teaching) {
-    telegram.acknowledge();
-    guide.reactToDay();
-  }
+  if (!teaching) telegram.acknowledge();
 }
 
 function setSelectedDate(key) {
@@ -432,12 +441,20 @@ function setSelectedDate(key) {
 }
 
 function makeVisible(task) {
+  if (previousOnly && !previousTasks([task]).length) previousOnly = false;
   if ((status === 'done' && !task.done) || (status === 'open' && task.done)) status = 'all';
   if (selectedDate && task.date !== selectedDate) {
     setSelectedDate(task.date);
     if (selectedDate) dateRail.showDay(selectedDate);
   }
   if (!selectTasks([task], { query: search.value }).length) search.value = '';
+}
+
+function clearTaskViewFilters() {
+  status = 'all';
+  previousOnly = false;
+  search.value = '';
+  setSelectedDate('');
 }
 
 function renderView(options) {
@@ -450,53 +467,34 @@ function setListOptionsOpen(open) {
   listOptionsToggle.setAttribute('aria-expanded', String(open));
 }
 
-function rotateSuggestions() {
-  const hint = document.querySelector('#task-suggestion');
-  const suggestions = [
-    hint.textContent, 'Вернуть книгу', 'Спасти бананы', 'Забрать посылку',
-    'Найти пару носку', 'Выгулять пса', 'Разморозить ужин',
-  ];
-  let index = 0;
-  setInterval(async () => {
-    if (document.hidden || document.activeElement === input || input.value || reducedMotion.matches || document.body.classList.contains('guide-open')) return;
-    const out = hint.animate(
-      [{ opacity: 1 }, { opacity: 0 }],
-      { duration: briefDuration, easing, fill: 'forwards' },
-    );
-    try { await out.finished; } catch { return; }
-    if (document.activeElement === input || input.value || reducedMotion.matches) {
-      out.cancel();
-      return;
-    }
-    index = (index + 1) % suggestions.length;
-    hint.textContent = suggestions[index];
-    out.cancel();
-    if (!reducedMotion.matches) {
-      hint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: stateDuration, easing });
-    }
-  }, 3600);
+function refreshCalendarDay() {
+  if (!document.hidden && dateRail.refreshToday()) renderView();
+}
+
+function previousTasks(source = tasks, options = {}) {
+  return selectTasks(source, { ...options, status: 'open', before: dateKey(new Date()) });
 }
 
 function currentResults() {
-  return selectTasks(tasks, { status, date: selectedDate, query: search.value, sort: sort.value });
+  const options = { query: search.value, sort: sort.value };
+  if (previousOnly && !selectedDate) return previousTasks(tasks, options);
+  return selectTasks(tasks, { ...options, status, date: selectedDate });
 }
 
 function renderResults({ animate = false, dayDirection, entering = [], live = false } = {}) {
   const turning = dayDirection !== undefined;
-  const useMotion = animate && !reducedMotion.matches;
-  const duration = turning ? settleDuration : live ? briefDuration : stateDuration;
-  const source = list.hidden ? empty : list;
-  const outgoing = useMotion && !live ? cloneResults(source) : null;
-  const previous = outgoing && getComputedStyle(source);
-  const departure = previous && { opacity: previous.opacity, transform: previous.transform };
   const visible = currentResults();
-  if (live) {
-    const displayed = [...list.querySelectorAll('.task:not([inert])')];
-    if (displayed.length === visible.length && displayed.every((row, index) => row.dataset.id === visible[index].id)) {
-      updateListVisibility({ animateSwap: false });
-      return;
-    }
+  const displayed = [...list.querySelectorAll('.task:not([inert])')];
+  const sameRows = displayed.length === visible.length && displayed.every((row, index) => row.dataset.id === visible[index].id);
+  if (live && sameRows) {
+    updateListVisibility({ animateSwap: false });
+    return;
   }
+  const useMotion = animate && !sameRows && !reducedMotion.matches;
+  const turnRows = useMotion && turning && displayed.length && visible.length;
+  const outgoing = turnRows ? cloneResults(list) : null;
+  const previous = outgoing && getComputedStyle(list);
+  const departure = previous && { opacity: previous.opacity, transform: previous.transform };
 
   resultsAnimation?.cancel();
   resultsShadow?.remove();
@@ -506,22 +504,20 @@ function renderResults({ animate = false, dayDirection, entering = [], live = fa
   const focusedRow = menuFocused ? taskMenu.row : focused?.closest('.task');
   if (taskMenu.row && list.contains(taskMenu.row)) taskMenu.close(false);
 
-  resizePanel(dayResults, () => {
-    if (selectedDate) {
-      const rows = document.createElement('ul');
-      rows.className = 'task-group__rows';
-      rows.setAttribute('role', 'list');
-      rows.setAttribute('aria-label', 'Задачи на выбранный день');
-      appendRows(rows, visible, entering);
-      list.replaceChildren(rows);
-    } else {
-      const stats = getDayStats();
-      list.replaceChildren(...groupTasksByDate(visible).map(([date, entries]) =>
-        buildGroup(date, entries, stats.get(date), entering),
-      ));
-    }
-    updateListVisibility({ animateSwap: !animate && !entering.length, animateEmpty: !useMotion });
-  }, reducedMotion, { animate: animate || Boolean(entering.length), duration });
+  if (selectedDate) {
+    const rows = document.createElement('ul');
+    rows.className = 'task-group__rows';
+    rows.setAttribute('role', 'list');
+    rows.setAttribute('aria-label', 'Задачи на выбранный день');
+    appendRows(rows, visible, entering);
+    list.replaceChildren(rows);
+  } else {
+    const stats = getDayStats();
+    list.replaceChildren(...groupTasksByDate(visible).map(([date, entries]) =>
+      buildGroup(date, entries, stats.get(date), entering),
+    ));
+  }
+  updateListVisibility({ animateSwap: !animate && !entering.length, animateEmpty: !useMotion });
 
   if (focusedRow) {
     const control = menuFocused || focused.matches('.task__edit') ? '.task__edit' : '.task__toggle';
@@ -535,18 +531,18 @@ function renderResults({ animate = false, dayDirection, entering = [], live = fa
     dayResults.append(outgoing);
     const out = outgoing.animate([
       departure,
-      { opacity: 0, transform: dayDirection ? `translateX(${-dayDirection * 13}px) rotate(${-dayDirection * 0.4}deg)` : 'translateY(-3px)' },
-    ], { duration: turning ? stateDuration : briefDuration, easing });
+      { opacity: 0, transform: `translateX(${-dayDirection * 6}px)` },
+    ], { duration: briefDuration, easing });
     const release = () => {
       if (resultsShadow === outgoing) resultsShadow = null;
       outgoing.remove();
     };
     out.finished.then(release, release);
   }
-  const from = dayDirection ? `translateX(${dayDirection * 14}px) rotate(${dayDirection * 0.4}deg)` : 'translateY(3px)';
+  const from = turnRows ? `translateX(${dayDirection * 6}px)` : 'none';
   resultsAnimation = (list.hidden ? empty : list).animate(
-    [{ opacity: turning ? 0.45 : 0.77, transform: from }, { opacity: 1, transform: 'none' }],
-    { duration, easing },
+    [{ opacity: 0.88, transform: from }, { opacity: 1, transform: 'none' }],
+    { duration: turnRows ? stateDuration : briefDuration, easing },
   );
 }
 
@@ -641,7 +637,7 @@ function renderCalendar() {
   for (const task of tasks) {
     if (task.date) planned.set(task.date, (planned.get(task.date) ?? 0) + 1);
   }
-  clearDayDisclosure.setOpen(Boolean(selectedDate), { animate: !document.body.classList.contains('guide-open') });
+  clearDay.hidden = !selectedDate;
   dateRail.update(selectedDate, planned);
 }
 
@@ -650,15 +646,13 @@ function updateOverview() {
   const done = scoped.filter((task) => task.done).length;
   const counts = { all: scoped.length, open: scoped.length - done, done };
   for (const button of statusNav.querySelectorAll('[data-status]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.status === status));
+    button.setAttribute('aria-pressed', String((!previousOnly || Boolean(selectedDate)) && button.dataset.status === status));
     writeCount(button.querySelector('.status-nav__count'), counts[button.dataset.status]);
   }
 
   heroProgress.setAttribute('aria-hidden', String(!scoped.length));
-  const changed = doneCount.textContent !== String(done) || totalCount.textContent !== String(scoped.length);
   doneCount.textContent = done;
   totalCount.textContent = scoped.length;
-  if (changed && scoped.length) animatePanelEntry(doneCount.closest('.progress__count'), reducedMotion, { duration: briefDuration, offset: '0.12rem' });
   summary.textContent = done + ' из ' + scoped.length + (scoped.length === 1 ? ' задачи' : ' задач');
   progress.style.setProperty('--fill', scoped.length ? done / scoped.length : 0);
   progress.style.setProperty('--segment', (100 / Math.min(scoped.length || 5, 8)) + '%');
@@ -671,9 +665,7 @@ function updateOverview() {
 
 function writeCount(element, count) {
   const value = String(count);
-  if (element.textContent === value) return;
-  element.textContent = value;
-  if (element.isConnected) animatePanelEntry(element, reducedMotion, { duration: briefDuration, offset: '0.12rem' });
+  if (element.textContent !== value) element.textContent = value;
 }
 
 function updateListVisibility({ animateSwap = true, animateEmpty = true } = {}) {
@@ -691,6 +683,7 @@ function updateListVisibility({ animateSwap = true, animateEmpty = true } = {}) 
     else if (selectedDate && status === 'done') emptyTitle.textContent = 'На этот день нет выполненных задач';
     else if (selectedDate && status === 'open') emptyTitle.textContent = 'На этот день нет задач в работе';
     else if (selectedDate) emptyTitle.textContent = 'На этот день задач нет';
+    else if (previousOnly) emptyTitle.textContent = 'прежних дел в работе нет';
     else if (status === 'done') emptyTitle.textContent = 'Выполненных задач пока нет';
     else if (status === 'open') emptyTitle.textContent = 'Задач в работе нет';
     else emptyTitle.textContent = 'Пока нет задач';
@@ -698,11 +691,15 @@ function updateListVisibility({ animateSwap = true, animateEmpty = true } = {}) 
     if (hint) emptyText.textContent = hint;
     emptyHintDisclosure.setOpen(Boolean(hint), { animate: animateEmpty && !swapped && !teaching });
     emptyTemplateDisclosure.setOpen(isNew, { animate: animateEmpty && !swapped && !teaching });
-    if (animateEmpty && !swapped && !teaching && previousTitle !== emptyTitle.textContent) animatePanelEntry(emptyTitle, reducedMotion);
+    if (animateEmpty && !swapped && !teaching && previousTitle !== emptyTitle.textContent) animatePanelEntry(emptyTitle, reducedMotion, { offset: '0px' });
   }
 
   footerTemplateDisclosure.setOpen(hasRows || tasks.length > 0 || Boolean(selectedDate || search.value.trim()) || status !== 'all', { animate: animateEmpty && !teaching });
-  const filtered = status !== 'all' || Boolean(search.value.trim()) || sort.value !== 'schedule';
+  const showPrevious = !selectedDate && (previousOnly || previousTasks().length > 0);
+  if (!showPrevious && document.activeElement === previousTasksToggle) listOptionsToggle.focus({ preventScroll: true });
+  previousTasksToggle.hidden = !showPrevious;
+  previousTasksToggle.setAttribute('aria-pressed', String(previousOnly && !selectedDate));
+  const filtered = previousOnly || status !== 'all' || Boolean(search.value.trim()) || sort.value !== 'schedule';
   listOptionsToggle.toggleAttribute('data-filtered', filtered);
   listOptionsToggle.setAttribute('aria-label', filtered ? 'Поиск и фильтры, есть настройки' : 'Поиск и фильтры');
   resetDisclosure.setOpen(filtered, { animate: !teaching });
@@ -824,7 +821,7 @@ function focusNeighbor(row, control) {
   const activeRows = Array.from(list.querySelectorAll('.task:not([inert])'));
   const index = activeRows.indexOf(row);
   const neighbor = activeRows[index + 1] ?? activeRows[index - 1];
-  (neighbor?.querySelector(control) ?? listOptionsToggle).focus({ preventScroll: true });
+  (neighbor?.querySelector(control) ?? (previousOnly ? previousTasksToggle : listOptionsToggle)).focus({ preventScroll: true });
 }
 
 function findRow(id) {
@@ -835,12 +832,10 @@ function removeRow(row, { delay = 0 } = {}) {
   const group = row.closest('.task-group');
   function finish() {
     if (!row.isConnected) return;
-    resizePanel(dayResults, () => {
-      row.remove();
-      if (group && !group.querySelector('.task:not([inert])')) group.remove();
-      updateListVisibility({ animateEmpty: false });
-      if (list.hidden) animatePanelEntry(empty, reducedMotion, { duration: stateDuration });
-    }, reducedMotion);
+    row.remove();
+    if (group && !group.querySelector('.task:not([inert])')) group.remove();
+    updateListVisibility({ animateEmpty: false });
+    if (list.hidden) animatePanelEntry(empty, reducedMotion, { duration: briefDuration, offset: '0px' });
   }
 
   if (reducedMotion.matches) {

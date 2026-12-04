@@ -1,4 +1,4 @@
-import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure, resizePanel } from './disclosures.mjs';
+import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure } from './disclosures.mjs';
 import { FIRST_DATE, clampCalendarDate, dateKey, fromDateKey, plusDays, startOfWeek } from './calendar.mjs';
 
 const monthName = new Intl.DateTimeFormat('ru', { month: 'long' });
@@ -140,9 +140,8 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
     const monthChanged = cursor.getMonth() !== date.getMonth() || cursor.getFullYear() !== date.getFullYear();
     cursor = date;
     if (monthChanged) {
-      resizePanel(calendar, renderCalendar, reducedMotion);
-      animatePanelEntry(monthLabel, reducedMotion, { offset: '0.14rem' });
-      animatePanelEntry(gridBody, reducedMotion, { offset: '0.22rem' });
+      renderCalendar();
+      animatePanelEntry(monthLabel, reducedMotion, { offset: '0px' });
     } else {
       gridBody.querySelector('[tabindex="0"]').tabIndex = -1;
       gridBody.querySelector('[data-picker-date="' + dateKey(date) + '"]').tabIndex = 0;
@@ -174,7 +173,6 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
     input.value = pad(((readNumber(input) ?? 0) + offset + range) % range);
     syncTimeInput(input);
     clearTimeError();
-    animatePanelEntry(input, reducedMotion, { duration: 115, offset: '0.1rem' });
     liveTime.textContent = hours.value + ':' + minutes.value;
   }
 

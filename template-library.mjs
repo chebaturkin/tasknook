@@ -1,7 +1,7 @@
 import { animatePanelEntry, bindDialogDismissal, resizePanel } from './disclosures.mjs';
 import { getTemplate, TEMPLATE_IDS, templateLink } from './templates.mjs';
 
-export function createTemplateLibrary({ incomingTemplate, input, reducedMotion, taskCount, isImported, importPlan, didImport }) {
+export function createTemplateLibrary({ incomingTemplate, input, reducedMotion, taskCount, isImported, importPlan, didImport, showTasks }) {
   const dialog = document.querySelector('#template-library');
   const heading = dialog.querySelector('#template-heading');
   const intro = dialog.querySelector('#template-intro');
@@ -18,6 +18,8 @@ export function createTemplateLibrary({ incomingTemplate, input, reducedMotion, 
   let planId;
   let openingButton;
   let pending = false;
+  let alreadyAdded = false;
+  let goToTasks = false;
   let accepted;
   let dialogVisit = 0;
   let cameFromLink = Boolean(incomingTemplate);
@@ -51,6 +53,8 @@ export function createTemplateLibrary({ incomingTemplate, input, reducedMotion, 
     const template = getTemplate(id);
     dialogVisit += 1;
     planId = id;
+    pending = false;
+    alreadyAdded = false;
     resizePanel(dialog, () => {
       heading.textContent = template?.title ?? 'Шаблоны';
       intro.textContent = template?.description ?? 'Открой список, чтобы добавить его себе или поделиться.';
@@ -93,11 +97,12 @@ export function createTemplateLibrary({ incomingTemplate, input, reducedMotion, 
 
   function refresh() {
     if (!planId) return;
-    let alreadyAdded = false;
+    const wasAdded = alreadyAdded;
     try { alreadyAdded = isImported(planId); } catch { /* The confirm action can report storage errors. */ }
-    importButton.textContent = alreadyAdded ? 'Уже добавлено' : 'Добавить ' + taskCount(getTemplate(planId).tasks.length);
-    // Keep an active keyboard confirmation in place if another tab completes it first.
-    importButton.setAttribute('aria-disabled', String(pending || alreadyAdded));
+    importButton.textContent = pending || accepted ? 'добавляю…' : alreadyAdded ? 'к задачам' : 'Добавить ' + taskCount(getTemplate(planId).tasks.length);
+    importButton.setAttribute('aria-disabled', String(Boolean(pending || accepted)));
+    importButton.setAttribute('aria-busy', String(pending));
+    if (alreadyAdded && !wasAdded && !accepted) message('этот план уже был добавлен.');
   }
 
   for (const id of ['empty-template-library', 'footer-template-library']) {
@@ -129,15 +134,22 @@ export function createTemplateLibrary({ incomingTemplate, input, reducedMotion, 
       cameFromLink = false;
     }
     if (accepted) didImport(accepted);
+    else if (goToTasks) showTasks();
     else if (!openingButton || openingButton.hidden || openingButton.inert) input.closest('form').querySelector('[type=submit]').focus({ preventScroll: true });
     else openingButton.focus({ preventScroll: true });
     accepted = null;
+    goToTasks = false;
     openingButton = null;
     planId = null;
   });
 
   importButton.addEventListener('click', async () => {
-    if (!planId || importButton.getAttribute('aria-disabled') === 'true') return;
+    if (!planId || pending || accepted || dialog.hasAttribute('data-closing')) return;
+    if (alreadyAdded) {
+      goToTasks = true;
+      dismiss();
+      return;
+    }
     const id = planId;
     const visit = dialogVisit;
     pending = true;
@@ -156,8 +168,10 @@ export function createTemplateLibrary({ incomingTemplate, input, reducedMotion, 
     } catch {
       if (visit === dialogVisit && dialog.open) message('Сохранить задачи не удалось. Попробуй ещё раз.');
     } finally {
-      pending = false;
-      refresh();
+      if (visit === dialogVisit) {
+        pending = false;
+        refresh();
+      }
     }
   });
 

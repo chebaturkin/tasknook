@@ -99,10 +99,13 @@
       <div class="workspace__body">
         <section class="task-panel" aria-labelledby="list-heading">
           <div class="list-header">
-            <h2 id="list-heading">Задачи</h2>
-            <button type="button" id="list-options-toggle" class="list-options-toggle" aria-label="Поиск и фильтры" aria-expanded="false" aria-controls="list-options">
-              <span class="filter-icon" aria-hidden="true"></span>
-            </button>
+            <h2 id="list-heading" tabindex="-1">Задачи</h2>
+            <div class="list-header__tools">
+              <button type="button" id="previous-tasks" class="previous-tasks" aria-pressed="false" aria-controls="day-results" hidden>прежние дела</button>
+              <button type="button" id="list-options-toggle" class="list-options-toggle" aria-label="Поиск и фильтры" aria-expanded="false" aria-controls="list-options">
+                <span class="filter-icon" aria-hidden="true"></span>
+              </button>
+            </div>
           </div>
           <div id="list-options" class="list-options" hidden>
             <label class="list-options__search" for="task-search">

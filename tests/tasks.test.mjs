@@ -16,6 +16,22 @@ function createStorage() {
   };
 }
 
+test('the previous date range excludes today, future dates and undated tasks', () => {
+  const entries = [
+    ['план из декабря', '2026-12-31', false],
+    ['план выполнен', '2026-12-31', true],
+    ['другая задача', '2026-12-30', false],
+    ['план на сегодня', '2027-01-01', false],
+    ['план на завтра', '2027-01-02', false],
+    ['план без даты', '', false],
+  ].map(([title, date, done], index) => ({ id: String(index), createdAt: index, title, date, done }));
+
+  assert.deepEqual(
+    selectTasks(entries, { before: '2027-01-01', status: 'open', query: 'план' }).map(({ title }) => title),
+    ['план из декабря'],
+  );
+});
+
 test('adding a task trims its title and ignores blank input', () => {
   const tasks = addTask([], '  Написать ответ  ');
   assert.equal(tasks.length, 1);

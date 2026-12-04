@@ -8,8 +8,7 @@ const DAYS_EACH_SIDE = 21;
 const EDGE_BUFFER = 5;
 
 export function createDateRail({ viewport, track, selector, template, title, previous, next, reducedMotion, onSelect, countLabel }) {
-  const today = dateKey(new Date());
-  const currentYear = fromDateKey(today).getFullYear();
+  let today = dateKey(new Date());
   let centerKey = today;
   let browseTarget = '';
   let selected = '';
@@ -30,10 +29,8 @@ export function createDateRail({ viewport, track, selector, template, title, pre
       const key = dateKey(date);
       const button = template.content.firstElementChild.cloneNode(true);
       button.dataset.date = key;
-      button.dataset.label = formatDay(date, date.getFullYear() !== currentYear);
       button.querySelector('.calendar-day__weekday').textContent = formatWeekday(date);
       button.querySelector('.calendar-day__number').textContent = String(date.getDate()).padStart(2, '0');
-      if (key === today) button.setAttribute('aria-current', 'date');
       buttons.push(button);
       byDate.set(key, button);
     }
@@ -57,7 +54,7 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     const weekLabel = formatWeek(startOfWeek(fromDateKey(key)));
     if (title.textContent !== weekLabel) {
       title.textContent = weekLabel;
-      if (changed) animatePanelEntry(title, reducedMotion, { offset: '0.18rem' });
+      if (changed) animatePanelEntry(title, reducedMotion, { offset: '0px' });
     }
     updateTabStop();
   }
@@ -84,8 +81,12 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     for (const button of buttons) {
       const key = button.dataset.date;
       const count = planned.get(key) ?? 0;
+      const current = key === today;
       button.classList.toggle('has-tasks', count > 0);
       button.setAttribute('aria-pressed', String(key === selected));
+      if (current) button.setAttribute('aria-current', 'date');
+      else button.removeAttribute('aria-current');
+      if (!button.dataset.label) setDayLabel(button);
       button.setAttribute('aria-label', button.dataset.label + ', ' + countLabel(count));
     }
     updateTabStop();
@@ -96,6 +97,26 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     selected = key;
     planned = counts;
     updateButtons();
+  }
+
+  function setDayLabel(button) {
+    const key = button.dataset.date;
+    button.dataset.label = formatDay(fromDateKey(key), key.slice(0, 4) !== today.slice(0, 4));
+  }
+
+  function refreshToday() {
+    const current = dateKey(new Date());
+    if (current === today) return false;
+    const followsToday = !selected && !browseTarget && centerKey === today;
+    const yearChanged = current.slice(0, 4) !== today.slice(0, 4);
+    today = current;
+    if (yearChanged) buttons.forEach(setDayLabel);
+    if (followsToday) {
+      showDay(today, { focus: track.contains(document.activeElement), instant: true });
+      setCenter(today);
+    }
+    updateButtons();
+    return true;
   }
 
   function showDay(key, { focus = false, instant = false } = {}) {
@@ -184,5 +205,5 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     if (reducedMotion.matches) centerOn(byDate.get(browseTarget || selected) ?? byDate.get(centerKey), 'instant');
   });
 
-  return { update, showDay, get centered() { return centerKey; } };
+  return { update, showDay, refreshToday, get centered() { return centerKey; } };
 }

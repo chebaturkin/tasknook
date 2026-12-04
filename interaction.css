@@ -101,14 +101,6 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   text-wrap: pretty;
 }
 .mascot-line__phrase { display: block; }
-.mascot-line__outgoing {
-  position: absolute;
-  inset: 0.38rem var(--space-3);
-  overflow: clip;
-  pointer-events: none;
-}
-.page-header__mascot .mascot__eyes { animation: mascot-idle-blink 11s linear 2s infinite; }
-@keyframes mascot-idle-blink { 0%, 45%, 48%, 100% { scale: 1; } 46.5% { scale: 1 0.1; } }
 .composer__field { position: relative; min-width: 0; }
 .composer__field input::placeholder { opacity: 0; }
 .composer__field input:focus::placeholder { opacity: 0.9; }
@@ -208,6 +200,20 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   color: var(--color-text);
   font-size: var(--text-ui);
 }
+.list-header__tools { display: flex; align-items: center; gap: var(--space-1); }
+.previous-tasks {
+  min-height: var(--size-control);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--text-ui);
+  white-space: nowrap;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
+}
+.previous-tasks[aria-pressed='true'] { background: var(--color-selected); color: var(--color-text); }
+.previous-tasks:active { background: var(--color-hover); }
 .task__edit {
   display: flex;
   align-items: center;
@@ -464,7 +470,6 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   .page-header__mascot { --mascot-size: 3.5rem; }
   .mascot-stage { gap: var(--space-1); }
   .mascot-line { padding-inline: var(--space-2); }
-  .mascot-line__outgoing { inset-inline: var(--space-2); }
   .list-options { gap: var(--space-1); }
   .list-options .sort select { font-size: var(--text-caption); }
 }
@@ -515,7 +520,7 @@ body:has(.guide[data-closing]) .guide-spotlight { opacity: 0; animation: none; }
 .guide-open:has(.guide[data-mode='coach']) .mascot-stage { visibility: hidden; }
 
 .task-menu {
-  --popup-offset: -0.3rem;
+  --popup-offset: 0px;
   position: fixed;
   z-index: 18;
   inset: auto;
@@ -529,7 +534,6 @@ body:has(.guide[data-closing]) .guide-spotlight { opacity: 0; animation: none; }
   box-shadow: var(--shadow-raised);
   overscroll-behavior: contain;
 }
-.task-menu[data-side='above'] { --popup-offset: 0.3rem; }
 .task-menu__items { display: grid; }
 .task-menu button[data-task-action='delete'] {
   border-top: 1px solid var(--color-line);

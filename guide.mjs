@@ -1,4 +1,4 @@
-import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure, resizePanel } from './disclosures.mjs';
+import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure } from './disclosures.mjs';
 
 export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v5';
 
@@ -118,7 +118,6 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   let highlighted;
   let returnFocus;
   let docking;
-  let previousPhrase;
   let lastLine = 0;
   let lastMotion = 0;
   let mascotMotion;
@@ -455,20 +454,8 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
 
   function speak(message) {
     if (phrase.textContent === message) return;
-    previousPhrase?.remove();
-    if (!reducedMotion.matches) {
-      const outgoing = document.createElement('span');
-      outgoing.className = 'mascot-line__outgoing';
-      outgoing.setAttribute('aria-hidden', 'true');
-      outgoing.textContent = phrase.textContent;
-      line.append(outgoing);
-      previousPhrase = outgoing;
-      const animation = outgoing.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 140, easing });
-      const clear = () => outgoing.remove();
-      animation.finished.then(clear, clear);
-    }
-    resizePanel(line, () => { phrase.textContent = message; }, reducedMotion);
-    animatePanelEntry(phrase, reducedMotion, { duration: popupDuration, offset: '0.13rem' });
+    phrase.textContent = message;
+    animatePanelEntry(phrase, reducedMotion, { duration: 140, offset: '0px' });
   }
 
   function react(message, mood = 'hop', direct = false) {
@@ -579,11 +566,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     react(undoCount++ % 2 ? 'Задача снова в списке.' : 'Вернул. Корзина переживёт.', 'wave');
   }
 
-  function reactToDay() {
-    react(undefined, 'nod');
-  }
-
   root.classList.remove('intro-pending');
   if (!deferIntro) start();
-  return { reactToImport: () => react('План на месте.', 'nod', true), reactToAdd, reactToCheck, reactToReopen, reactToUndo, reactToDay, handlePracticeAction };
+  return { reactToImport: () => react('План на месте.', 'nod', true), reactToAdd, reactToCheck, reactToReopen, reactToUndo, handlePracticeAction };
 }

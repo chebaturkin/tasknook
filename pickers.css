@@ -34,6 +34,7 @@
 }
 
 .planner-picker {
+  --popup-offset: 0px;
   --picker-top: max(0.65rem, var(--mini-top, 0px), env(safe-area-inset-top, 0px));
   --picker-right: max(0.65rem, var(--mini-right, 0px), env(safe-area-inset-right, 0px));
   --picker-bottom: max(0.65rem, var(--mini-bottom, 0px), env(safe-area-inset-bottom, 0px));
