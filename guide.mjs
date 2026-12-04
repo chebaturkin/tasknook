@@ -579,8 +579,8 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     react(undoCount++ % 2 ? 'Задача снова в списке.' : 'Вернул. Корзина переживёт.', 'wave');
   }
 
-  function reactToDay(date, count) {
-    react(!date ? 'Весь список перед нами.' : count ? 'Вот дела на этот день.' : 'На этот день пока свободно.', 'nod');
+  function reactToDay() {
+    react(undefined, 'nod');
   }
 
   root.classList.remove('intro-pending');

@@ -13,6 +13,7 @@ import { initTelegram } from './telegram.mjs';
 const form = document.querySelector('#task-form');
 const input = document.querySelector('#task-title');
 const planner = document.querySelector('#composer-plan');
+const planLabel = document.querySelector('#composer-plan-label');
 const list = document.querySelector('#task-list');
 const dayResults = document.querySelector('#day-results');
 const heroProgress = document.querySelector('.progress');
@@ -392,7 +393,7 @@ function selectDay(key) {
   if (key) dateRail.showDay(key, { instant: teaching });
   if (!teaching) {
     telegram.acknowledge();
-    guide.reactToDay(key, key ? tasks.filter((task) => task.date === key).length : 0);
+    guide.reactToDay();
   }
 }
 
@@ -669,7 +670,7 @@ function updateListVisibility({ animateSwap = true, animateEmpty = true } = {}) 
     else if (status === 'done') emptyTitle.textContent = 'Выполненных задач пока нет';
     else if (status === 'open') emptyTitle.textContent = 'Задач в работе нет';
     else emptyTitle.textContent = 'Пока нет задач';
-    const hint = query ? 'Попробуй другой запрос.' : isNew ? 'Запиши первое дело или открой пример.' : '';
+    const hint = query ? 'Попробуй другой запрос.' : '';
     if (hint) emptyText.textContent = hint;
     emptyHintDisclosure.setOpen(Boolean(hint), { animate: animateEmpty && !swapped && !teaching });
     exampleDisclosure.setOpen(isNew, { animate: animateEmpty && !swapped && !teaching });
@@ -739,7 +740,15 @@ function updatePlanFields(editor) {
   editor.elements.time.disabled = !date;
   if (!date) editor.elements.time.value = '';
   pickers.sync(editor);
-  if (editor !== editForm) return;
+  if (editor === form) {
+    const day = date && fromDateKey(date);
+    const label = day ? `На ${formatDay(day, day.getFullYear() !== new Date().getFullYear())}` : 'Запланировать';
+    if (planLabel.textContent !== label) {
+      planLabel.textContent = label;
+      animatePanelEntry(planLabel, reducedMotion, { duration: briefDuration });
+    }
+    return;
+  }
 
   const hasPlan = Boolean(date || estimate || icon);
   editorTabs[1].toggleAttribute('data-populated', hasPlan);
