@@ -2,7 +2,7 @@
 
 Список дел с календарём, коротким обучением и Рыжиком. Задачи сохраняются после перезагрузки. Приложение открывается в браузере и в Telegram.
 
-[Демо с примерами](https://chebaturkin.github.io/todo-list/?example=1) · [Telegram Mini App](https://t.me/TaskNookBot?startapp) · [Кейс в PDF](docs/case-study.pdf)
+[Демо с примерами](https://chebaturkin.github.io/tasknook/?example=1) · [Telegram Mini App](https://t.me/TaskNookBot?startapp) · [Кейс в PDF](docs/case-study.pdf)
 
 ![Твой Задачник на десктопе. Календарь, поле ввода и задачи по датам](docs/screenshots/desktop.png)
 
@@ -33,7 +33,7 @@
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-[Открыть локальную версию](http://127.0.0.1:8000/) · [Открыть опубликованный пустой список](https://chebaturkin.github.io/todo-list/)
+[Открыть локальную версию](http://127.0.0.1:8000/) · [Открыть опубликованный пустой список](https://chebaturkin.github.io/tasknook/)
 
 `node --test` проверяет логику задач, календаря и сохранения. В Playwright проверены Chromium, WebKit и Firefox, узкие экраны, выбор даты и времени, удержание строки, клавиатура и уменьшение движения.
 

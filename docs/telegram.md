@@ -8,7 +8,7 @@
 | --- | --- |
 | Имя | Твой Задачник |
 | Имя пользователя | `@TaskNookBot` |
-| Main App и Menu Button | `https://chebaturkin.github.io/todo-list/` |
+| Main App и Menu Button | `https://chebaturkin.github.io/tasknook/` |
 | Подпись Menu Button | Открыть задачи |
 | Аватар | [Рыжик](../assets/telegram-avatar.png) · [Видео](../assets/telegram-avatar.mp4) |
 | О боте | Список дел на неделю. Рыжик помогает разобраться и довести запланированное до конца. |
