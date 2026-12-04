@@ -48,10 +48,10 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   align-items: center;
   min-width: 0;
   border-radius: inherit;
-  background: var(--color-page);
-  transition: background-color var(--motion-fast);
+  background: var(--color-surface);
+  transition: background-color var(--motion-normal) var(--ease);
 }
-.task__surface:has(.task__toggle:checked) { background: color-mix(in srgb, var(--color-selected) 34%, var(--color-page)); }
+.task__surface:has(.task__toggle:checked) { background: color-mix(in srgb, var(--color-selected) 41%, var(--color-surface)); }
 .task__label { user-select: none; }
 .task[data-menu-open] .task__surface, .task__surface:has(.task__label:active) { background: var(--color-hover); }
 .task__surface:has(.task__label:active) { transition-duration: var(--motion-press); }
@@ -92,7 +92,8 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
   max-width: 26ch;
   margin: 0;
   padding: 0.38rem var(--space-3);
-  border-left: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-selected) 38%, transparent);
   color: var(--color-text);
   font: 520 clamp(0.86rem, 2.5vw, 1.34rem)/1.28 var(--typeface-editorial);
   letter-spacing: -0.024em;
@@ -113,7 +114,7 @@ body:not(.guide-open):has(.undo:not([hidden])) .workspace { padding-bottom: 4.25
 .composer__field input:focus::placeholder { opacity: 0.9; }
 .composer__suggestion {
   position: absolute;
-  inset: 50% var(--space-3) auto;
+  inset: 50% var(--space-4) auto;
   translate: 0 -50%;
   color: var(--color-muted);
   opacity: 1;

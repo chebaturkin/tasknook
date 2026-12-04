@@ -36,10 +36,10 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.625rem;
   --radius-full: 999px;
   --size-control: 2.75rem;
   --size-entry: 3rem;
