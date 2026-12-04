@@ -51,7 +51,7 @@ const lastLines = [
   'До перерыва одно дело.',
 ];
 
-export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPreview, getSelectedDate, restoreDate }) {
+export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPreview, getSelectedDate, restoreDate, deferIntro }) {
   const root = document.documentElement;
   const style = getComputedStyle(root);
   const sceneDuration = parseFloat(style.getPropertyValue('--motion-scene')) || 480;
@@ -147,7 +147,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   }
 
   function start(replaying = false) {
-    if (document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) return;
+    if (document.querySelector('dialog[open]:modal')) return;
     if (!replaying && (hasSeen() || document.activeElement?.matches('input, textarea, select'))) return;
     docking?.cancel();
     lessonHop?.cancel();
@@ -584,6 +584,6 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   }
 
   root.classList.remove('intro-pending');
-  start();
-  return { reactToAdd, reactToCheck, reactToReopen, reactToUndo, reactToDay, handlePracticeAction };
+  if (!deferIntro) start();
+  return { reactToImport: () => react('План на месте.', 'nod', true), reactToAdd, reactToCheck, reactToReopen, reactToUndo, reactToDay, handlePracticeAction };
 }

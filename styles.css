@@ -450,19 +450,6 @@ input::placeholder { color: var(--color-muted); }
 .empty { padding: clamp(2.2rem, 7vw, 3.4rem) 0.24rem; }
 .empty__title { margin: 0; font-size: 1.15rem; font-weight: 650; letter-spacing: -0.03em; }
 .empty__text { margin: 0.21rem 0 0; color: var(--color-muted); font-size: var(--text-ui); }
-.empty__action {
-  min-height: var(--size-control);
-  margin-top: 0.61rem;
-  padding: 0.24rem 0.56rem;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text);
-  font-size: 0.84rem;
-  transition: background-color var(--motion-normal), border-color var(--motion-normal), transform var(--motion-fast) var(--ease);
-}
-.empty__action:active { transform: scale(0.97); }
-
 .storage-message { margin: 0.55rem 0 0; color: var(--color-accent-strong); font-size: var(--text-ui); }
 .undo {
   position: fixed;
@@ -583,7 +570,6 @@ input::placeholder { color: var(--color-muted); }
   .calendar-day:not([aria-pressed='true']):hover { background: var(--color-hover); }
   .calendar-day[aria-pressed='true']:hover { color: var(--color-text); }
   .primary-button:hover:not(:disabled) { background: var(--color-accent-hover); }
-  .empty__action:hover { border-color: var(--color-control); background: var(--color-hover); }
   :is(input, textarea):not(:disabled, :focus):hover { border-color: var(--color-muted); }
   .undo button:hover { background: color-mix(in srgb, var(--color-surface) 13%, transparent); }
   .celebration__close:hover { background: var(--color-accent-hover); }
@@ -649,7 +635,7 @@ input::placeholder { color: var(--color-muted); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .primary-button:active:not(:disabled), .secondary-button:active:not(:disabled), .task__label:active .task__check,
   .calendar-day:active, .week-button:active, .status-nav__button:active, .close-button:active,
-  .empty__action:active, .celebration__close:active { transform: none; }
+  .celebration__close:active { transform: none; }
   .progress[aria-hidden='true'] { translate: none; }
 }
 

@@ -1,6 +1,6 @@
 import {
-  addTask, deleteTask, editTask, groupTasksByDate, loadTasks, removeSavedTask, restoreTask, saveNewTask,
-  saveTaskDetails, saveTaskDone, selectTasks, setTaskDone, STORAGE_PREFIX, TASK_ICONS,
+  addTask, deleteTask, editTask, groupTasksByDate, hasImportedTemplate, loadTasks, removeSavedTask, restoreTask, saveNewTask,
+  saveTaskDetails, saveTaskDone, saveTemplate, selectTasks, setTaskDone, STORAGE_PREFIX, TASK_ICONS,
 } from './tasks.mjs';
 import { dateKey, formatDay, fromDateKey, plusDays } from './calendar.mjs';
 import { createDateRail } from './date-rail.mjs';
@@ -9,6 +9,8 @@ import { createTaskMenu } from './task-menu.mjs';
 import { createPlanPickers } from './planner-pickers.mjs';
 import { animatePanelEntry, bindDialogDismissal, createDetailsDisclosure, createPanelDisclosure, resizePanel } from './disclosures.mjs';
 import { initTelegram } from './telegram.mjs';
+import { createTemplateLibrary } from './template-library.mjs';
+import { readTemplateId } from './templates.mjs';
 
 const form = document.querySelector('#task-form');
 const input = document.querySelector('#task-title');
@@ -26,7 +28,7 @@ const progress = document.querySelector('#task-progress');
 const empty = document.querySelector('#task-empty');
 const emptyTitle = document.querySelector('#empty-title');
 const emptyText = document.querySelector('#empty-text');
-const exampleButton = document.querySelector('#show-example');
+const emptyTemplateButton = document.querySelector('#empty-template-library');
 const announcement = document.querySelector('#task-announcement');
 const storageAnnouncement = document.querySelector('#storage-announcement');
 const storageMessage = document.querySelector('#storage-message');
@@ -60,6 +62,8 @@ const briefDuration = parseFloat(motion.getPropertyValue('--motion-fast')) || 14
 const inkDuration = parseFloat(motion.getPropertyValue('--motion-ink')) || 235;
 const easing = motion.getPropertyValue('--ease').trim();
 const plural = new Intl.PluralRules('ru');
+const initialUrl = new URL(window.location.href);
+const incomingTemplate = readTemplateId(initialUrl);
 
 const taskWords = { one: 'задача', few: 'задачи', many: 'задач', other: 'задачи' };
 const pendingWrites = [];
@@ -102,7 +106,8 @@ const resetDisclosure = createPanelDisclosure(resetListOptions, { reducedMotion,
 const storageDisclosure = createPanelDisclosure(storageMessage, { reducedMotion });
 const editorMessageDisclosure = createPanelDisclosure(editMessage, { reducedMotion });
 const emptyHintDisclosure = createPanelDisclosure(emptyText, { reducedMotion });
-const exampleDisclosure = createPanelDisclosure(exampleButton, { reducedMotion });
+const emptyTemplateDisclosure = createPanelDisclosure(emptyTemplateButton, { reducedMotion });
+const footerTemplateDisclosure = createPanelDisclosure(document.querySelector('#footer-template-library'), { reducedMotion, layout: 'inline' });
 const emptyDisclosure = createPanelDisclosure(empty, { reducedMotion, layout: 'floating' });
 const editorPanels = [editContent, editPlan].map((panel, index) => createPanelDisclosure(panel, {
   reducedMotion, layout: 'floating', trigger: editorTabs[index],
@@ -116,8 +121,13 @@ const taskMenu = createTaskMenu({
   onOpen: () => telegram.acknowledge(),
   isAvailable: (row) => row.dataset.practiceTask !== 'locked',
 });
+updatePlanFields(form);
+refreshFromStorage();
+renderView();
+
 const guide = createGuide({
   reducedMotion,
+  deferIntro: Boolean(incomingTemplate || tasks.length),
   plannerDisclosure,
   taskMenu,
   showPreview: () => showCelebration(0, true),
@@ -125,10 +135,27 @@ const guide = createGuide({
   restoreDate: (date) => { if (selectedDate !== date) selectDay(date); },
 });
 
-updatePlanFields(form);
-refreshFromStorage();
-renderView();
 const telegram = initTelegram();
+const templateLibrary = createTemplateLibrary({
+  incomingTemplate, input, reducedMotion, taskCount,
+  isImported: (id) => hasImportedTemplate(window.localStorage, id),
+  importPlan(id) {
+    const storage = window.localStorage;
+    flushPendingWrites(storage);
+    return saveTemplate(storage, id);
+  },
+  didImport(entries) {
+    tasks = loadTasks(window.localStorage);
+    status = 'all';
+    search.value = '';
+    setSelectedDate('');
+    renderView({ entering: entries.map(({ id }) => id) });
+    findRow(entries[0].id)?.querySelector('.task__toggle').focus();
+    telegram.acknowledge();
+    announcement.textContent = 'Добавлено ' + taskCount(entries.length) + ' из шаблона.';
+    guide.reactToImport();
+  },
+});
 rotateSuggestions();
 
 reducedMotion.addEventListener('change', () => {
@@ -136,15 +163,16 @@ reducedMotion.addEventListener('change', () => {
   for (const animation of document.getAnimations()) animation.cancel();
 });
 
-const demoUrl = new URL(window.location.href);
-if (demoUrl.searchParams.get('example') === '1') {
-  demoUrl.searchParams.delete('example');
-  window.history.replaceState(null, '', demoUrl);
-  loadExample();
+if (initialUrl.searchParams.get('example') === '1') {
+  initialUrl.searchParams.delete('example');
+  window.history.replaceState(null, '', initialUrl);
+  if (!incomingTemplate) loadExample();
 }
 
 window.addEventListener('storage', (event) => {
-  if (event.key === null || event.key.startsWith(STORAGE_PREFIX)) refreshFromStorage();
+  if (event.key !== null && !event.key.startsWith(STORAGE_PREFIX)) return;
+  refreshFromStorage();
+  templateLibrary.refresh();
 });
 
 input.addEventListener('keydown', (event) => {
@@ -230,10 +258,6 @@ sort.addEventListener('change', () => renderResults({ animate: true }));
 clearDay.addEventListener('click', () => {
   selectDay('');
   document.querySelector('.calendar-day[tabindex="0"]')?.focus({ preventScroll: true });
-});
-exampleButton.addEventListener('click', () => {
-  loadExample();
-  input.focus();
 });
 
 list.addEventListener('change', (event) => {
@@ -673,10 +697,11 @@ function updateListVisibility({ animateSwap = true, animateEmpty = true } = {}) 
     const hint = query ? 'Попробуй другой запрос.' : '';
     if (hint) emptyText.textContent = hint;
     emptyHintDisclosure.setOpen(Boolean(hint), { animate: animateEmpty && !swapped && !teaching });
-    exampleDisclosure.setOpen(isNew, { animate: animateEmpty && !swapped && !teaching });
+    emptyTemplateDisclosure.setOpen(isNew, { animate: animateEmpty && !swapped && !teaching });
     if (animateEmpty && !swapped && !teaching && previousTitle !== emptyTitle.textContent) animatePanelEntry(emptyTitle, reducedMotion);
   }
 
+  footerTemplateDisclosure.setOpen(hasRows || tasks.length > 0 || Boolean(selectedDate || search.value.trim()) || status !== 'all', { animate: animateEmpty && !teaching });
   const filtered = status !== 'all' || Boolean(search.value.trim()) || sort.value !== 'schedule';
   listOptionsToggle.toggleAttribute('data-filtered', filtered);
   listOptionsToggle.setAttribute('aria-label', filtered ? 'Поиск и фильтры, есть настройки' : 'Поиск и фильтры');
@@ -858,16 +883,19 @@ function updateTasks(next, write) {
   pendingWrites.push(write);
 
   try {
-    const storage = window.localStorage;
-    while (pendingWrites.length) {
-      pendingWrites[0](storage);
-      pendingWrites.shift();
-    }
-    storageDisclosure.setOpen(false);
-    storageAnnouncement.textContent = '';
+    flushPendingWrites(window.localStorage);
   } catch {
     showStorageError();
   }
+}
+
+function flushPendingWrites(storage) {
+  while (pendingWrites.length) {
+    pendingWrites[0](storage);
+    pendingWrites.shift();
+  }
+  storageDisclosure.setOpen(false);
+  storageAnnouncement.textContent = '';
 }
 
 function showStorageError() {

@@ -8,7 +8,8 @@
     <title>Твой Задачник</title>
     <script>
       try {
-        if (!localStorage.getItem('chebaturkin.todo-list.guide.v5')) {
+        const launch = new URLSearchParams(location.search);
+        if (!launch.has('plan') && !launch.has('tgWebAppStartParam') && !localStorage.getItem('chebaturkin.todo-list.guide.v5')) {
           document.documentElement.classList.add('intro-pending');
           setTimeout(() => document.documentElement.classList.remove('intro-pending'), 1350);
         }
@@ -21,6 +22,7 @@
     <link rel="stylesheet" href="./interaction.css">
     <link rel="stylesheet" href="./pickers.css">
     <link rel="stylesheet" href="./telegram.css">
+    <link rel="stylesheet" href="./template-library.css">
     <script type="module" src="./app.mjs"></script>
   </head>
   <body>
@@ -139,7 +141,7 @@
             <div id="task-empty" class="empty">
               <p class="empty__title" id="empty-title">Пока нет задач</p>
               <p class="empty__text" id="empty-text" hidden></p>
-              <button type="button" id="show-example" class="empty__action">Открыть пример</button>
+              <button type="button" id="empty-template-library" class="template-entry" aria-haspopup="dialog">Выбрать готовый план <span aria-hidden="true">↗</span></button>
             </div>
           </div>
           <noscript>Включи JavaScript, чтобы добавлять и сохранять задачи.</noscript>
@@ -147,6 +149,7 @@
       </div>
 
       <footer class="workspace__footer">
+        <button type="button" class="template-entry template-entry--footer" id="footer-template-library" aria-haspopup="dialog">Шаблоны</button>
         <div class="replay" id="replay">
           <button type="button" id="replay-toggle" class="replay__toggle" aria-expanded="false" aria-controls="replay-options">
             <span class="replay__icon" aria-hidden="true">↻</span>Повторить
@@ -167,6 +170,28 @@
       <button type="button" id="undo-delete">Отменить</button>
       <button type="button" id="undo-close" class="close-button" aria-label="Закрыть уведомление"><span aria-hidden="true"></span></button>
     </div>
+
+    <dialog id="template-library" class="template-library" aria-labelledby="template-heading">
+      <div class="template-library__header">
+        <h2 id="template-heading" tabindex="-1">Шаблоны</h2>
+        <button type="button" class="close-button" data-template-close aria-label="Закрыть шаблоны"><span aria-hidden="true"></span></button>
+      </div>
+      <p class="template-library__intro" id="template-intro"></p>
+      <div id="template-catalog" class="template-library__catalog"></div>
+      <div id="template-preview" class="template-library__preview" hidden>
+        <ul id="template-tasks" class="template-library__sheet" aria-label="Задачи в шаблоне"></ul>
+        <div class="template-library__actions">
+          <button type="button" id="template-import" class="primary-button">Добавить задачи</button>
+          <button type="button" id="template-share" class="template-entry">Поделиться</button>
+        </div>
+        <p id="template-status" class="template-library__status" role="status" hidden></p>
+        <label id="template-copy" class="template-library__copy" hidden>
+          Ссылка на шаблон
+          <input type="text" id="template-link" readonly>
+        </label>
+        <button type="button" id="template-back" class="template-entry template-back">‹ К шаблонам</button>
+      </div>
+    </dialog>
 
     <dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-heading">
       <form id="edit-form">

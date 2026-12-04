@@ -1,8 +1,13 @@
+import { clampCalendarDate, dateKey, plusDays } from './calendar.mjs';
+import { getTemplate } from './templates.mjs';
+
 export const STORAGE_PREFIX = 'chebaturkin.todo-list.v1:';
 export const TASK_ICONS = Object.freeze({ note: 'Заметка', spark: 'Идея', cup: 'Пауза', flag: 'Цель' });
 const TASK_PREFIX = `${STORAGE_PREFIX}task:`;
 const DONE_PREFIX = `${STORAGE_PREFIX}done:`;
 const DETAILS_PREFIX = `${STORAGE_PREFIX}details:`;
+const TEMPLATE_PREFIX = `${STORAGE_PREFIX}template:`;
+const TEMPLATE_TASK_PREFIX = 'plan:';
 
 export function addTask(tasks, input, plan = {}) {
   const title = input.trim();
@@ -73,11 +78,22 @@ export function loadTasks(storage) {
   const tasks = [];
 
   for (const key of keys) {
-    if (!key?.startsWith(TASK_PREFIX)) continue;
+    if (key?.startsWith(TASK_PREFIX)) {
+      const task = parseRecord(storage.getItem(key));
+      if (task) addSavedTask(key.slice(TASK_PREFIX.length), task);
+    } else if (key?.startsWith(TEMPLATE_PREFIX)) {
+      const templateId = key.slice(TEMPLATE_PREFIX.length);
+      const batch = parseRecord(storage.getItem(key));
+      if (!getTemplate(templateId) || !Array.isArray(batch)) continue;
+      for (const [index, task] of batch.entries()) {
+        const id = templateTaskId(templateId, index);
+        if (storage.getItem(`${TASK_PREFIX}${id}`) === null) addSavedTask(id, task);
+      }
+    }
+  }
 
-    const task = parseRecord(storage.getItem(key));
-    if (typeof task?.title !== 'string' || !Number.isFinite(task.createdAt)) continue;
-    const id = key.slice(TASK_PREFIX.length);
+  function addSavedTask(id, task) {
+    if (typeof task?.title !== 'string' || !Number.isFinite(task.createdAt)) return;
     const done = storage.getItem(`${DONE_PREFIX}${id}`) === '1';
     const edit = parseRecord(storage.getItem(`${DETAILS_PREFIX}${id}`));
     const details = typeof edit?.title === 'string' ? edit : task;
@@ -85,6 +101,26 @@ export function loadTasks(storage) {
   }
 
   return tasks.sort(compareNewest);
+}
+
+export function hasImportedTemplate(storage, templateId) {
+  return getTemplate(templateId) !== undefined && storage.getItem(`${TEMPLATE_PREFIX}${templateId}`) !== null;
+}
+
+// One storage entry makes the batch all-or-nothing. Its row IDs are the same in every tab.
+export function saveTemplate(storage, templateId, now = new Date()) {
+  const template = getTemplate(templateId);
+  if (!template || hasImportedTemplate(storage, templateId)) return [];
+  const newTasks = template.tasks.map(({ title, day }, index) => {
+    const date = day === undefined ? '' : dateKey(clampCalendarDate(plusDays(now, day)));
+    return { title, createdAt: now.getTime() - index, ...normalizePlan({ date }) };
+  });
+  storage.setItem(`${TEMPLATE_PREFIX}${templateId}`, JSON.stringify(newTasks));
+  return newTasks.map((task, index) => ({ id: templateTaskId(templateId, index), done: false, ...task }));
+}
+
+function templateTaskId(templateId, index) {
+  return TEMPLATE_TASK_PREFIX + templateId + ':' + index;
 }
 
 // Each task has its own record. A completion write cannot recreate a deleted task.
@@ -103,7 +139,9 @@ export function saveTaskDone(storage, id, done) {
 }
 
 export function removeSavedTask(storage, id) {
-  storage.removeItem(`${TASK_PREFIX}${id}`);
+  const key = `${TASK_PREFIX}${id}`;
+  if (id.startsWith(TEMPLATE_TASK_PREFIX)) storage.setItem(key, 'null');
+  else storage.removeItem(key);
   storage.removeItem(`${DONE_PREFIX}${id}`);
   storage.removeItem(`${DETAILS_PREFIX}${id}`);
 }
