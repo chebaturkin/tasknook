@@ -7,7 +7,7 @@ import { createDateRail } from './date-rail.mjs';
 import { createGuide } from './guide.mjs';
 import { createTaskMenu } from './task-menu.mjs';
 import { createPlanPickers } from './planner-pickers.mjs';
-import { animatePanelEntry, bindDialogDismissal, createDetailsDisclosure, createPanelDisclosure } from './disclosures.mjs';
+import { animatePanelEntry, bindDialogDismissal, createDetailsDisclosure, createPanelDisclosure, resizePanel } from './disclosures.mjs';
 import { initTelegram } from './telegram.mjs';
 
 const form = document.querySelector('#task-form');
@@ -42,6 +42,7 @@ const editForm = document.querySelector('#edit-form');
 const editMessage = document.querySelector('#edit-message');
 const editPlan = document.querySelector('#edit-plan');
 const editContent = document.querySelector('#edit-content');
+const editorSurface = editForm.querySelector('.editor-panels');
 const editorTabs = [...editForm.querySelectorAll('[role=tab]')];
 const undoToast = document.querySelector('#undo-toast');
 const undoButton = document.querySelector('#undo-delete');
@@ -55,6 +56,7 @@ const motion = getComputedStyle(document.documentElement);
 const settleDuration = parseFloat(motion.getPropertyValue('--motion-settle')) || 280;
 const stateDuration = parseFloat(motion.getPropertyValue('--motion-normal')) || 200;
 const briefDuration = parseFloat(motion.getPropertyValue('--motion-fast')) || 140;
+const inkDuration = parseFloat(motion.getPropertyValue('--motion-ink')) || 235;
 const easing = motion.getPropertyValue('--ease').trim();
 const plural = new Intl.PluralRules('ru');
 
@@ -66,7 +68,7 @@ let selectedDate = '';
 let editingTask = null;
 let deletedTask = null;
 let resultsAnimation;
-let resultsResize;
+let resultsShadow;
 let celebrationTimer;
 let handledInvalid = false;
 
@@ -97,6 +99,7 @@ const undoDisclosure = createPanelDisclosure(undoToast, { reducedMotion, layout:
 const clearDayDisclosure = createPanelDisclosure(clearDay, { reducedMotion, layout: 'inline' });
 const resetDisclosure = createPanelDisclosure(resetListOptions, { reducedMotion, trigger: listOptionsToggle });
 const storageDisclosure = createPanelDisclosure(storageMessage, { reducedMotion });
+const editorMessageDisclosure = createPanelDisclosure(editMessage, { reducedMotion });
 const emptyHintDisclosure = createPanelDisclosure(emptyText, { reducedMotion });
 const exampleDisclosure = createPanelDisclosure(exampleButton, { reducedMotion });
 const emptyDisclosure = createPanelDisclosure(empty, { reducedMotion, layout: 'floating' });
@@ -126,6 +129,11 @@ refreshFromStorage();
 renderView();
 const telegram = initTelegram();
 rotateSuggestions();
+
+reducedMotion.addEventListener('change', () => {
+  if (!reducedMotion.matches) return;
+  for (const animation of document.getAnimations()) animation.cancel();
+});
 
 const demoUrl = new URL(window.location.href);
 if (demoUrl.searchParams.get('example') === '1') {
@@ -201,7 +209,7 @@ statusNav.addEventListener('click', (event) => {
   renderView({ animate: true });
 });
 
-search.addEventListener('input', () => renderResults());
+search.addEventListener('input', () => renderResults({ animate: true, live: true }));
 listOptionsToggle.addEventListener('click', () => setListOptionsOpen(!filterDisclosure.isOpen));
 listOptions.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
@@ -241,7 +249,7 @@ list.addEventListener('change', (event) => {
   row.querySelector('.task__toggle').checked = checked;
   const newlyCompleted = checked && tasks.some((task) => !task.done);
   const next = setTaskDone(tasks, id, checked);
-  const icon = checked && !reducedMotion.matches ? playCheckedFeedback(row) : false;
+  if (checked && !reducedMotion.matches) playCheckedFeedback(row);
   if (!checked) {
     row.classList.remove('task--just-done');
     guide.reactToReopen();
@@ -250,12 +258,7 @@ list.addEventListener('change', (event) => {
   if (checked) telegram.completeTask();
   if (status !== 'all') {
     focusNeighbor(row, '.task__toggle');
-    if (icon) {
-      row.inert = true;
-      setTimeout(() => { if (row.isConnected) removeRow(row); }, 255);
-    } else {
-      removeRow(row);
-    }
+    removeRow(row, { delay: checked ? Math.round(inkDuration / 2) : 0 });
   }
   updateOverview();
   if (newlyCompleted && next.every((task) => task.done)) {
@@ -266,7 +269,7 @@ list.addEventListener('change', (event) => {
         if (tasks.length === next.length && tasks.every((task) => task.done) && !editDialog.open) {
           showCelebration(tasks.length);
         }
-      }, icon ? 465 : 180);
+      }, inkDuration + 60);
     }
   } else if (checked) {
     guide.reactToCheck(next.filter((task) => !task.done).length, next.length);
@@ -333,7 +336,7 @@ undoButton.addEventListener('click', () => {
 document.querySelector('#undo-close').addEventListener('click', hideUndo);
 
 document.querySelector('#celebration-close').addEventListener('click', dismissCelebration);
-celebration.addEventListener('close', () => celebrationParticles.replaceChildren());
+celebration.addEventListener('close', () => { if (!celebration.open) celebrationParticles.replaceChildren(); });
 
 editForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -349,7 +352,7 @@ editForm.addEventListener('submit', (event) => {
   refreshFromStorage();
   const task = tasks.find(({ id }) => id === editingTask.id);
   if (!task) {
-    editMessage.textContent = 'Задача удалена в другой вкладке. Здесь можно скопировать внесённые изменения.';
+    showEditorMessage('Задача удалена в другой вкладке. Здесь можно скопировать внесённые изменения.');
     return;
   }
 
@@ -360,7 +363,7 @@ editForm.addEventListener('submit', (event) => {
     const updated = next.find(({ id }) => id === task.id);
     updateTasks(next, (storage) => saveTaskDetails(storage, updated));
     makeVisible(updated);
-    renderView();
+    renderView({ entering: [task.id] });
     announcement.textContent = 'Изменения задачи сохранены.';
   }
   dismissEditor();
@@ -371,9 +374,10 @@ document.querySelector('#cancel-editor').addEventListener('click', dismissEditor
 document.querySelector('#delete-editor').addEventListener('click', () => {
   if (!editingTask || editDialog.hasAttribute('data-closing')) return;
   if (removeTask(editingTask.id)) dismissEditor();
-  else editMessage.textContent = 'Задача уже удалена в другой вкладке.';
+  else showEditorMessage('Задача уже удалена в другой вкладке.');
 });
 editDialog.addEventListener('close', () => {
+  if (editDialog.open) return;
   const row = editingTask && findRow(editingTask.id);
   if (editingTask?.id === deletedTask?.id && !undoToast.hidden) undoButton.focus({ preventScroll: true });
   else (row?.querySelector('.task__edit') ?? input).focus();
@@ -381,12 +385,15 @@ editDialog.addEventListener('close', () => {
 });
 
 function selectDay(key) {
-  const dayDirection = selectedDate && key ? Math.sign(key.localeCompare(selectedDate)) : 0;
+  const dayDirection = key ? Math.sign(key.localeCompare(selectedDate || dateRail.centered)) || 1 : -1;
   const teaching = document.body.classList.contains('guide-open');
   setSelectedDate(key);
   renderView({ animate: !teaching, dayDirection });
   if (key) dateRail.showDay(key, { instant: teaching });
-  if (!teaching) guide.reactToDay(key, key ? tasks.filter((task) => task.date === key).length : 0);
+  if (!teaching) {
+    telegram.acknowledge();
+    guide.reactToDay(key, key ? tasks.filter((task) => task.date === key).length : 0);
+  }
 }
 
 function setSelectedDate(key) {
@@ -431,7 +438,11 @@ function rotateSuggestions() {
       [{ opacity: 1 }, { opacity: 0 }],
       { duration: briefDuration, easing, fill: 'forwards' },
     );
-    await out.finished;
+    try { await out.finished; } catch { return; }
+    if (document.activeElement === input || input.value || reducedMotion.matches) {
+      out.cancel();
+      return;
+    }
     index = (index + 1) % suggestions.length;
     hint.textContent = suggestions[index];
     out.cancel();
@@ -445,31 +456,47 @@ function currentResults() {
   return selectTasks(tasks, { status, date: selectedDate, query: search.value, sort: sort.value });
 }
 
-function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
-  const switching = animate && dayDirection !== undefined && !reducedMotion.matches;
-  const previousHeight = switching ? dayResults.getBoundingClientRect().height : 0;
+function renderResults({ animate = false, dayDirection, entering = [], live = false } = {}) {
+  const turning = dayDirection !== undefined;
+  const useMotion = animate && !reducedMotion.matches;
+  const duration = turning ? settleDuration : live ? briefDuration : stateDuration;
+  const source = list.hidden ? empty : list;
+  const outgoing = useMotion && !live ? cloneResults(source) : null;
+  const previous = outgoing && getComputedStyle(source);
+  const departure = previous && { opacity: previous.opacity, transform: previous.transform };
+  const visible = currentResults();
+  if (live) {
+    const displayed = [...list.querySelectorAll('.task:not([inert])')];
+    if (displayed.length === visible.length && displayed.every((row, index) => row.dataset.id === visible[index].id)) {
+      updateListVisibility({ animateSwap: false });
+      return;
+    }
+  }
+
   resultsAnimation?.cancel();
-  resultsResize?.cancel();
+  resultsShadow?.remove();
+  resultsShadow = null;
   const focused = document.activeElement;
   const menuFocused = focused?.closest('#task-actions');
   const focusedRow = menuFocused ? taskMenu.row : focused?.closest('.task');
-  const visible = currentResults();
   if (taskMenu.row && list.contains(taskMenu.row)) taskMenu.close(false);
 
-  if (selectedDate) {
-    const rows = document.createElement('ul');
-    rows.className = 'task-group__rows';
-    rows.setAttribute('role', 'list');
-    rows.setAttribute('aria-label', 'Задачи на выбранный день');
-    appendRows(rows, visible, entering);
-    list.replaceChildren(rows);
-  } else {
-    const stats = getDayStats();
-    list.replaceChildren(...groupTasksByDate(visible).map(([date, entries]) =>
-      buildGroup(date, entries, stats.get(date), entering),
-    ));
-  }
-  updateListVisibility({ animateSwap: !animate && !entering.length });
+  resizePanel(dayResults, () => {
+    if (selectedDate) {
+      const rows = document.createElement('ul');
+      rows.className = 'task-group__rows';
+      rows.setAttribute('role', 'list');
+      rows.setAttribute('aria-label', 'Задачи на выбранный день');
+      appendRows(rows, visible, entering);
+      list.replaceChildren(rows);
+    } else {
+      const stats = getDayStats();
+      list.replaceChildren(...groupTasksByDate(visible).map(([date, entries]) =>
+        buildGroup(date, entries, stats.get(date), entering),
+      ));
+    }
+    updateListVisibility({ animateSwap: !animate && !entering.length, animateEmpty: !useMotion });
+  }, reducedMotion, { animate: animate || Boolean(entering.length), duration });
 
   if (focusedRow) {
     const control = menuFocused || focused.matches('.task__edit') ? '.task__edit' : '.task__toggle';
@@ -477,23 +504,35 @@ function renderResults({ animate = false, dayDirection, entering = [] } = {}) {
     (row?.querySelector(control) ?? listOptionsToggle).focus({ preventScroll: true });
   }
 
-  if (animate && !reducedMotion.matches) {
-    const duration = switching ? settleDuration : stateDuration;
-    const motion = dayDirection ? 'translateX(' + dayDirection * 8 + 'px)' : 'translateY(3px)';
-    if (switching) {
-      const currentHeight = dayResults.getBoundingClientRect().height;
-      if (Math.abs(previousHeight - currentHeight) > 2) {
-        resultsResize = dayResults.animate([
-          { height: previousHeight + 'px', overflow: 'clip' },
-          { height: currentHeight + 'px', overflow: 'clip' },
-        ], { duration, easing });
-      }
-    }
-    resultsAnimation = (list.hidden ? empty : list).animate(
-      [{ opacity: switching ? 0.56 : 0.78, transform: motion }, { opacity: 1, transform: 'none' }],
-      { duration, easing },
-    );
+  if (!useMotion) return;
+  if (outgoing) {
+    resultsShadow = outgoing;
+    dayResults.append(outgoing);
+    const out = outgoing.animate([
+      departure,
+      { opacity: 0, transform: dayDirection ? `translateX(${-dayDirection * 13}px) rotate(${-dayDirection * 0.4}deg)` : 'translateY(-3px)' },
+    ], { duration: turning ? stateDuration : briefDuration, easing });
+    const release = () => {
+      if (resultsShadow === outgoing) resultsShadow = null;
+      outgoing.remove();
+    };
+    out.finished.then(release, release);
   }
+  const from = dayDirection ? `translateX(${dayDirection * 14}px) rotate(${dayDirection * 0.4}deg)` : 'translateY(3px)';
+  resultsAnimation = (list.hidden ? empty : list).animate(
+    [{ opacity: turning ? 0.45 : 0.77, transform: from }, { opacity: 1, transform: 'none' }],
+    { duration, easing },
+  );
+}
+
+function cloneResults(source) {
+  const copy = source.cloneNode(true);
+  copy.removeAttribute('id');
+  for (const child of copy.querySelectorAll('[id]')) child.removeAttribute('id');
+  copy.classList.add('day-results__outgoing');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.inert = true;
+  return copy;
 }
 
 function appendRows(container, entries, entering) {
@@ -539,7 +578,7 @@ function updateGroupProgress(group, stats) {
   meter.setAttribute('aria-valuenow', stats.done);
   meter.setAttribute('aria-valuemax', stats.total);
   meter.style.setProperty('--fill', stats.done / stats.total);
-  meter.querySelector('.task-group__count').textContent = stats.done + ' / ' + stats.total;
+  writeCount(meter.querySelector('.task-group__count'), stats.done + ' / ' + stats.total);
 }
 
 function buildRow(task) {
@@ -587,12 +626,14 @@ function updateOverview() {
   const counts = { all: scoped.length, open: scoped.length - done, done };
   for (const button of statusNav.querySelectorAll('[data-status]')) {
     button.setAttribute('aria-pressed', String(button.dataset.status === status));
-    button.querySelector('.status-nav__count').textContent = counts[button.dataset.status];
+    writeCount(button.querySelector('.status-nav__count'), counts[button.dataset.status]);
   }
 
   heroProgress.setAttribute('aria-hidden', String(!scoped.length));
+  const changed = doneCount.textContent !== String(done) || totalCount.textContent !== String(scoped.length);
   doneCount.textContent = done;
   totalCount.textContent = scoped.length;
+  if (changed && scoped.length) animatePanelEntry(doneCount.closest('.progress__count'), reducedMotion, { duration: briefDuration, offset: '0.12rem' });
   summary.textContent = done + ' из ' + scoped.length + (scoped.length === 1 ? ' задачи' : ' задач');
   progress.style.setProperty('--fill', scoped.length ? done / scoped.length : 0);
   progress.style.setProperty('--segment', (100 / Math.min(scoped.length || 5, 8)) + '%');
@@ -603,12 +644,19 @@ function updateOverview() {
   renderCalendar();
 }
 
-function updateListVisibility({ animateSwap = true } = {}) {
+function writeCount(element, count) {
+  const value = String(count);
+  if (element.textContent === value) return;
+  element.textContent = value;
+  if (element.isConnected) animatePanelEntry(element, reducedMotion, { duration: briefDuration, offset: '0.12rem' });
+}
+
+function updateListVisibility({ animateSwap = true, animateEmpty = true } = {}) {
   const hasRows = Boolean(list.querySelector('.task'));
   const swapped = list.hidden === hasRows;
   const teaching = document.body.classList.contains('guide-open');
   list.hidden = !hasRows;
-  emptyDisclosure.setOpen(!hasRows, { animate: !teaching && (animateSwap || hasRows) });
+  emptyDisclosure.setOpen(!hasRows, { animate: animateEmpty && !teaching && (animateSwap || hasRows) });
 
   if (!hasRows) {
     const previousTitle = emptyTitle.textContent;
@@ -623,9 +671,9 @@ function updateListVisibility({ animateSwap = true } = {}) {
     else emptyTitle.textContent = 'Пока нет задач';
     const hint = query ? 'Попробуй другой запрос.' : isNew ? 'Запиши первое дело или открой пример.' : '';
     if (hint) emptyText.textContent = hint;
-    emptyHintDisclosure.setOpen(Boolean(hint), { animate: !swapped && !teaching });
-    exampleDisclosure.setOpen(isNew, { animate: !swapped && !teaching });
-    if (!swapped && !teaching && previousTitle !== emptyTitle.textContent) animatePanelEntry(emptyTitle, reducedMotion);
+    emptyHintDisclosure.setOpen(Boolean(hint), { animate: animateEmpty && !swapped && !teaching });
+    exampleDisclosure.setOpen(isNew, { animate: animateEmpty && !swapped && !teaching });
+    if (animateEmpty && !swapped && !teaching && previousTitle !== emptyTitle.textContent) animatePanelEntry(emptyTitle, reducedMotion);
   }
 
   const filtered = status !== 'all' || Boolean(search.value.trim()) || sort.value !== 'schedule';
@@ -643,6 +691,7 @@ function taskCount(count) {
 function openEditor(task) {
   editingTask = task;
   editMessage.textContent = '';
+  editorMessageDisclosure.setOpen(false, { animate: false });
   editForm.elements.title.value = task.title;
   editForm.elements.title.setCustomValidity('');
   writePlanDate(editForm, task.date);
@@ -656,12 +705,19 @@ function openEditor(task) {
   document.querySelector('#edit-heading').focus({ preventScroll: true });
 }
 
+function showEditorMessage(text) {
+  editMessage.textContent = text;
+  editorMessageDisclosure.setOpen(true);
+}
+
 function selectEditorTab(selected, { animate = true } = {}) {
-  for (const [index, tab] of editorTabs.entries()) {
-    tab.setAttribute('aria-selected', String(index === selected));
-    tab.tabIndex = index === selected ? 0 : -1;
-    editorPanels[index].setOpen(index === selected, { animate });
-  }
+  resizePanel(editorSurface, () => {
+    for (const [index, tab] of editorTabs.entries()) {
+      tab.setAttribute('aria-selected', String(index === selected));
+      tab.tabIndex = index === selected ? 0 : -1;
+      editorPanels[index].setOpen(index === selected, { animate });
+    }
+  }, reducedMotion, { animate });
 }
 
 function readPlan(editor) {
@@ -720,7 +776,6 @@ function playCheckedFeedback(row) {
   row.classList.remove('task--just-done');
   void row.offsetWidth;
   row.classList.add('task--just-done');
-  return !row.querySelector('.task__icon').hidden;
 }
 
 function hideUndo() {
@@ -742,12 +797,16 @@ function findRow(id) {
   return list.querySelector('.task[data-id="' + CSS.escape(id) + '"]:not([inert])');
 }
 
-function removeRow(row) {
+function removeRow(row, { delay = 0 } = {}) {
   const group = row.closest('.task-group');
   function finish() {
-    row.remove();
-    if (group && !group.querySelector('.task')) group.remove();
-    updateListVisibility();
+    if (!row.isConnected) return;
+    resizePanel(dayResults, () => {
+      row.remove();
+      if (group && !group.querySelector('.task:not([inert])')) group.remove();
+      updateListVisibility({ animateEmpty: false });
+      if (list.hidden) animatePanelEntry(empty, reducedMotion, { duration: stateDuration });
+    }, reducedMotion);
   }
 
   if (reducedMotion.matches) {
@@ -759,12 +818,13 @@ function removeRow(row) {
   row.classList.remove('task--new');
   row.classList.add('task--leaving');
   const subject = group && !group.querySelector('.task:not([inert])') ? group : row;
+  subject.inert = true;
   const animation = subject.animate(
     [
       { height: subject.getBoundingClientRect().height + 'px', marginTop: getComputedStyle(subject).marginTop, opacity: 1, overflow: 'clip' },
       { height: '0px', marginTop: '0px', opacity: 0, overflow: 'clip' },
     ],
-    { duration: stateDuration, easing, fill: 'forwards' },
+    { duration: stateDuration, delay, easing, fill: 'both' },
   );
   animation.finished.then(finish, finish);
 }
@@ -816,10 +876,11 @@ function showCelebration(count, preview = false) {
     count === 1 ? 'Первую галочку обвожу дважды.' : finaleLines[count % finaleLines.length];
   if (!reducedMotion.matches) {
     const spread = Math.min(window.innerWidth, window.innerHeight);
-    const pieces = Array.from({ length: 26 }, (_, index) => {
+    const flecks = 12;
+    const pieces = Array.from({ length: flecks }, (_, index) => {
       const piece = document.createElement('span');
-      const angle = index * Math.PI * 2 / 26 + (index % 2 ? 0.06 : -0.07);
-      const distance = spread * (0.25 + (index % 5) * 0.065);
+      const angle = index * Math.PI * 2 / flecks + (index % 2 ? 0.06 : -0.07);
+      const distance = spread * (0.17 + (index % 4) * 0.035);
       piece.style.setProperty('--x', Math.round(Math.cos(angle) * distance) + 'px');
       piece.style.setProperty('--y', Math.round(Math.sin(angle) * distance) + 'px');
       piece.style.setProperty('--angle', (index * 47 % 360) + 'deg');

@@ -2,6 +2,7 @@ import {
   clampCalendarDate, dateKey, formatDay, formatWeek, formatWeekday, fromDateKey, plusDays,
   startOfWeek, FIRST_DATE, LAST_DATE,
 } from './calendar.mjs';
+import { animatePanelEntry } from './disclosures.mjs';
 
 const DAYS_EACH_SIDE = 21;
 const EDGE_BUFFER = 5;
@@ -51,9 +52,13 @@ export function createDateRail({ viewport, track, selector, template, title, pre
   }
 
   function setCenter(key) {
+    const changed = key !== centerKey;
     centerKey = key;
     const weekLabel = formatWeek(startOfWeek(fromDateKey(key)));
-    if (title.textContent !== weekLabel) title.textContent = weekLabel;
+    if (title.textContent !== weekLabel) {
+      title.textContent = weekLabel;
+      if (changed) animatePanelEntry(title, reducedMotion, { offset: '0.18rem' });
+    }
     updateTabStop();
   }
 
@@ -175,6 +180,9 @@ export function createDateRail({ viewport, track, selector, template, title, pre
     centerOn(byDate.get(centerKey), 'instant');
     positionSelector();
   }).observe(viewport);
+  reducedMotion.addEventListener('change', () => {
+    if (reducedMotion.matches) centerOn(byDate.get(browseTarget || selected) ?? byDate.get(centerKey), 'instant');
+  });
 
-  return { update, showDay };
+  return { update, showDay, get centered() { return centerKey; } };
 }

@@ -1,4 +1,4 @@
-import { animatePanelEntry, bindDialogDismissal } from './disclosures.mjs';
+import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure, resizePanel } from './disclosures.mjs';
 import { FIRST_DATE, clampCalendarDate, dateKey, fromDateKey, plusDays, startOfWeek } from './calendar.mjs';
 
 const monthName = new Intl.DateTimeFormat('ru', { month: 'long' });
@@ -25,6 +25,7 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
   const hours = clock.querySelector('#planner-hours');
   const minutes = clock.querySelector('#planner-minutes');
   const clockError = clock.querySelector('[data-picker-error]');
+  const errorDisclosure = createPanelDisclosure(clockError, { reducedMotion });
   const liveTime = clock.querySelector('[role=status]');
   const previous = dialog.querySelector('[data-picker-previous]');
   const next = dialog.querySelector('[data-picker-next]');
@@ -72,6 +73,7 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
       syncTimeInput(hours);
       syncTimeInput(minutes);
       clockError.textContent = '';
+      clearTimeError({ animate: false });
       liveTime.textContent = '';
     }
 
@@ -137,14 +139,16 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
   function moveCursor(date, keepButton) {
     const monthChanged = cursor.getMonth() !== date.getMonth() || cursor.getFullYear() !== date.getFullYear();
     cursor = date;
-    if (monthChanged) renderCalendar();
-    else {
+    if (monthChanged) {
+      resizePanel(calendar, renderCalendar, reducedMotion);
+      animatePanelEntry(monthLabel, reducedMotion, { offset: '0.14rem' });
+      animatePanelEntry(gridBody, reducedMotion, { offset: '0.22rem' });
+    } else {
       gridBody.querySelector('[tabindex="0"]').tabIndex = -1;
       gridBody.querySelector('[data-picker-date="' + dateKey(date) + '"]').tabIndex = 0;
     }
     if (!keepButton) focusDay();
     if (keepButton?.disabled) (keepButton === previous ? next : previous).focus();
-    if (monthChanged) animatePanelEntry(gridBody, reducedMotion);
   }
 
   function saveTime() {
@@ -152,17 +156,25 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
     if (invalid) {
       const hour = invalid === hours;
       clockError.textContent = hour ? 'Укажи часы от 0 до 23.' : 'Укажи минуты от 0 до 59.';
+      invalid.setAttribute('aria-describedby', clockError.id);
+      errorDisclosure.setOpen(true);
       invalid.focus();
       return;
     }
     commit(pad(readNumber(hours)) + ':' + pad(readNumber(minutes)));
   }
 
+  function clearTimeError(options) {
+    for (const input of [hours, minutes]) input.removeAttribute('aria-describedby');
+    errorDisclosure.setOpen(false, options);
+  }
+
   function stepTime(input, offset) {
     const range = limits[input.name] + 1;
     input.value = pad(((readNumber(input) ?? 0) + offset + range) % range);
     syncTimeInput(input);
-    clockError.textContent = '';
+    clearTimeError();
+    animatePanelEntry(input, reducedMotion, { duration: 115, offset: '0.1rem' });
     liveTime.textContent = hours.value + ':' + minutes.value;
   }
 
@@ -201,7 +213,7 @@ export function createPlanPickers({ reducedMotion = matchMedia('(prefers-reduced
   });
   clock.addEventListener('input', (event) => {
     syncTimeInput(event.target);
-    clockError.textContent = '';
+    clearTimeError();
   });
   clock.addEventListener('keydown', (event) => {
     if (!event.target.matches('input') || event.isComposing) return;
@@ -263,7 +275,7 @@ function clockPart(name, label, singular) {
   return `<div class="planner-picker__part">
     <label for="planner-${name}">${label}</label>
     <button type="button" class="planner-picker__step" data-clock-part="${name}" data-clock-step="1" aria-label="Увеличить ${singular}">+</button>
-    <input id="planner-${name}" name="${name}" type="text" inputmode="numeric" maxlength="2" autocomplete="off" role="spinbutton" aria-valuemin="0" aria-valuemax="${limits[name]}" aria-describedby="planner-picker-error">
+    <input id="planner-${name}" name="${name}" type="text" inputmode="numeric" maxlength="2" autocomplete="off" role="spinbutton" aria-valuemin="0" aria-valuemax="${limits[name]}">
     <button type="button" class="planner-picker__step" data-clock-part="${name}" data-clock-step="-1" aria-label="Уменьшить ${singular}">−</button>
   </div>`;
 }
@@ -295,7 +307,7 @@ function createDialog() {
         <span class="planner-picker__time-colon" aria-hidden="true">:</span>
         ${clockPart('minutes', 'Минуты', 'минуты')}
       </div>
-      <p class="planner-picker__error" id="planner-picker-error" data-picker-error aria-live="polite"></p>
+      <p class="planner-picker__error" id="planner-picker-error" data-picker-error aria-live="polite" hidden></p>
       <span class="planner-picker__sr" role="status"></span>
     </section>
     <footer class="planner-picker__footer">

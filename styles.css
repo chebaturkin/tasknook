@@ -415,8 +415,9 @@ input::placeholder { color: var(--color-muted); }
 }
 .task--just-done .task__check::before { animation: check-bloom var(--motion-settle) var(--ease); }
 @keyframes row-confirm {
-  0%, 100% { opacity: 0; }
-  22% { opacity: 0.18; }
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  40% { opacity: 0.24; clip-path: inset(0 2% 0 0); }
+  100% { opacity: 0; clip-path: inset(0); }
 }
 @keyframes check-bloom {
   from { opacity: 0.55; transform: scale(1); }
@@ -427,10 +428,17 @@ input::placeholder { color: var(--color-muted); }
   height: 0.67rem;
   background: currentColor;
   clip-path: polygon(1% 55%, 13% 48%, 38% 74%, 85% 4%, 98% 0, 94% 16%, 42% 100%, 33% 100%);
+  mask: linear-gradient(#000, #000) left center / 100% 100% no-repeat;
   opacity: 0;
   transform: scale(0.45);
   transition: opacity var(--motion-fast), transform 240ms var(--ease);
   content: '';
+}
+.task--just-done .task__toggle:checked + .task__check::after { animation: check-ink var(--motion-ink) both; }
+@keyframes check-ink {
+  0% { opacity: 1; mask-size: 0% 100%; transform: scale(0.9); animation-timing-function: ease-in; }
+  42% { mask-size: 42% 100%; transform: scale(1.05); animation-timing-function: var(--ease); }
+  100% { opacity: 1; mask-size: 100% 100%; transform: scale(1); }
 }
 .task__toggle:focus-visible + .task__check { outline: 2px solid var(--color-accent-strong); outline-offset: 2px; }
 .task__label:active .task__check { transform: scale(0.92); transition-duration: var(--motion-press); }
@@ -522,8 +530,8 @@ input::placeholder { color: var(--color-muted); }
   aspect-ratio: 1;
   margin-bottom: 0.9rem;
 }
-.celebration__ring { position: absolute; inset: -0.6rem; border: 1px solid var(--color-accent); border-radius: 50%; opacity: 0; animation: ripple 1150ms var(--ease) 140ms both; }
-.celebration__ring--outer { animation-delay: 270ms; }
+.celebration__ring { position: absolute; inset: -0.6rem; border: 1px solid var(--color-accent); border-radius: 50%; opacity: 0; animation: ripple 740ms var(--ease) 165ms both; }
+.celebration__ring--outer { animation-delay: 250ms; }
 .celebration__particles { position: absolute; inset: 0; pointer-events: none; }
 .celebration__particles span {
   position: absolute;
@@ -534,12 +542,12 @@ input::placeholder { color: var(--color-muted); }
   border-radius: 1px;
   background: var(--color-selected);
   opacity: 0;
-  animation: particle 1350ms var(--ease) calc(190ms + var(--delay, 0ms)) both;
+  animation: particle 780ms var(--ease) calc(190ms + var(--delay, 0ms)) both;
 }
 .celebration__particles span:nth-child(3n) { width: 5px; height: 5px; border-radius: 50%; background: var(--color-accent); }
 .celebration__particles span:nth-child(4n) { width: 3px; height: 10px; background: var(--color-surface); }
-.celebration__count { position: relative; margin: 0; color: var(--color-selected); font-size: var(--text-ui); font-weight: 610; font-variant-numeric: tabular-nums; animation: rise 430ms var(--ease) 420ms both; }
-.celebration h2 { position: relative; max-width: 13ch; margin: 0; text-wrap: balance; font-size: clamp(2.15rem, 7.6vw, 4.15rem); font-weight: 630; line-height: 1.04; letter-spacing: -0.055em; animation: rise 470ms var(--ease) 500ms both; }
+.celebration__count { position: relative; margin: 0; color: var(--color-selected); font-size: var(--text-ui); font-weight: 610; font-variant-numeric: tabular-nums; animation: rise 310ms var(--ease) 150ms both; }
+.celebration h2 { position: relative; max-width: 13ch; margin: 0; text-wrap: balance; font-size: clamp(2.15rem, 7.6vw, 4.15rem); font-weight: 630; line-height: 1.04; letter-spacing: -0.055em; animation: rise 370ms var(--ease) 215ms both; }
 .celebration__close {
   position: relative;
   min-height: 2.75rem;
@@ -559,7 +567,7 @@ input::placeholder { color: var(--color-muted); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes task-detail-in { from { opacity: 0; transform: translateY(0.65rem) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ripple { 0% { opacity: 0; transform: scale(0.69); } 25% { opacity: 0.75; } 100% { opacity: 0; transform: scale(2.75); } }
+@keyframes ripple { 0% { opacity: 0; transform: scale(0.82); } 25% { opacity: 0.42; } 100% { opacity: 0; transform: scale(1.95); } }
 @keyframes particle {
   0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.6); }
   21% { opacity: 0.9; }

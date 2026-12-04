@@ -111,15 +111,16 @@ export function createPanelDisclosure(panel, { reducedMotion, trigger, layout })
 }
 
 const panelEntries = new WeakMap();
+const panelResizes = new WeakMap();
 
-export function animatePanelEntry(panel, reducedMotion) {
+export function animatePanelEntry(panel, reducedMotion, { duration: time, offset: distance } = {}) {
   panelEntries.get(panel)?.cancel();
   if (reducedMotion.matches || typeof panel.animate !== 'function') return;
 
   const style = getComputedStyle(panel);
-  const duration = parseFloat(style.getPropertyValue('--motion-normal')) || 200;
+  const duration = time ?? (parseFloat(style.getPropertyValue('--motion-normal')) || 200);
   const easing = style.getPropertyValue('--ease').trim() || 'ease-out';
-  const offset = style.getPropertyValue('--popup-offset').trim() || '0.3rem';
+  const offset = distance ?? (style.getPropertyValue('--popup-offset').trim() || '0.3rem');
   const animation = panel.animate(
     [{ opacity: 0.55, translate: '0 ' + offset }, { opacity: 1, translate: 'none' }],
     { duration, easing },
@@ -131,6 +132,24 @@ export function animatePanelEntry(panel, reducedMotion) {
   }
   animation.finished.then(clear, clear);
   return animation;
+}
+
+export function resizePanel(panel, update, reducedMotion, { animate = true, duration: time } = {}) {
+  const move = animate && !reducedMotion.matches && typeof panel.animate === 'function';
+  const before = move ? panel.getBoundingClientRect().height : 0;
+  panelResizes.get(panel)?.cancel();
+  update();
+  if (!move) return;
+
+  const after = panel.getBoundingClientRect().height;
+  if (Math.abs(before - after) < 2) return;
+  const style = getComputedStyle(panel);
+  const duration = time ?? (parseFloat(style.getPropertyValue('--motion-normal')) || 200);
+  const frames = [before, after].map((height) => ({ height: height + 'px', overflow: 'clip' }));
+  const animation = panel.animate(frames, { duration, easing: style.getPropertyValue('--ease').trim() || 'ease' });
+  panelResizes.set(panel, animation);
+  const clear = () => { if (panelResizes.get(panel) === animation) panelResizes.delete(panel); };
+  animation.finished.then(clear, clear);
 }
 
 // Keep the native top layer and its focus trap until the exit finishes.

@@ -1,4 +1,4 @@
-import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure } from './disclosures.mjs';
+import { animatePanelEntry, bindDialogDismissal, createPanelDisclosure, resizePanel } from './disclosures.mjs';
 
 export const GUIDE_KEY = 'chebaturkin.todo-list.guide.v5';
 
@@ -378,6 +378,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
 
   document.querySelector('#guide-skip').addEventListener('click', dismiss);
   dialog.addEventListener('close', () => {
+    if (dialog.open) return;
     const interruptedIntro = dialog.dataset.mode === 'intro';
     markSeen();
     docking?.cancel();
@@ -466,8 +467,8 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
       const clear = () => outgoing.remove();
       animation.finished.then(clear, clear);
     }
-    phrase.textContent = message;
-    if (!reducedMotion.matches) animatePanelEntry(phrase, reducedMotion);
+    resizePanel(line, () => { phrase.textContent = message; }, reducedMotion);
+    animatePanelEntry(phrase, reducedMotion, { duration: popupDuration, offset: '0.13rem' });
   }
 
   function react(message, mood = 'hop', direct = false) {
@@ -483,12 +484,13 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
         peek: 'translateX(3px) rotate(8deg)',
         wink: 'rotate(-3deg)',
         wave: 'rotate(-5deg) translateX(1px)',
+        check: 'translate(2px, 2px) rotate(8deg) scale(1.035, 0.965)',
       };
       mascotMotion = pose.animate([
         { transform: 'none' },
-        { transform: poses[mood], offset: 0.4 },
+        { transform: poses[mood], offset: 0.36 },
         { transform: 'none' },
-      ], { duration: 380, easing: 'cubic-bezier(.21,.78,.32,1)' });
+      ], { duration: mood === 'check' ? 350 : 380, delay: mood === 'check' ? 55 : 0, easing: 'cubic-bezier(.21,.78,.32,1)' });
       const expression = mood === 'wave' ? hand : eyes;
       if (mood === 'wave') {
         expressionMotion = expression.animate([
@@ -497,12 +499,12 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
           { transform: 'rotate(-65deg)', offset: 0.63 },
           { transform: 'rotate(-32deg)' },
         ], { duration: 480, easing: 'ease-in-out' });
-      } else if (mood === 'wink') {
+      } else if (mood === 'wink' || mood === 'check') {
         expressionMotion = expression.animate([
           { transform: 'none' },
           { transform: 'scaleY(0.12)', offset: 0.46 },
           { transform: 'none' },
-        ], { duration: 210, easing: 'ease-in-out' });
+        ], { duration: 210, delay: mood === 'check' ? 105 : 0, easing: 'ease-in-out' });
       }
     }
     if (!message || (!direct && Date.now() - lastLine < 650)) return;
@@ -565,7 +567,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
       react('Половина уже с галочками.', 'wave');
     } else {
       const replies = ['Галочка на месте.', 'Одним делом меньше.', 'Записал в готовое.'];
-      react(replies[remaining % replies.length], 'wink');
+      react(replies[remaining % replies.length], 'check', true);
     }
   }
 
