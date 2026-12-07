@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   addTask, deleteTask, editTask, groupTasksByDate, loadTasks, removeSavedTask, restoreTask, saveNewTask,
   saveTaskDetails, saveTaskDone, selectTasks, setTaskDone, STORAGE_PREFIX,
-} from '../tasks.mjs';
+} from '../src/js/tasks.mjs';
 
 function createStorage() {
   const entries = new Map();

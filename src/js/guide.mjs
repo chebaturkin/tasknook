@@ -51,7 +51,7 @@ const lastLines = [
   'До перерыва одно дело.',
 ];
 
-export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPreview, getSelectedDate, restoreDate, deferIntro }) {
+export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPreview, getSelectedDate, restoreDate, deferIntro, getTaskState, onMascotAction, onHaptic }) {
   const root = document.documentElement;
   const style = getComputedStyle(root);
   const sceneDuration = parseFloat(style.getPropertyValue('--motion-scene')) || 480;
@@ -93,10 +93,6 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   const next = document.querySelector('#guide-next');
   const back = document.querySelector('#guide-back');
   const backDisclosure = createPanelDisclosure(back, { reducedMotion, trigger: next, layout: 'inline' });
-  const replay = document.querySelector('#replay');
-  const replayToggle = document.querySelector('#replay-toggle');
-  const replayOptions = document.querySelector('#replay-options');
-  const replayDisclosure = createPanelDisclosure(replayOptions, { reducedMotion, trigger: replayToggle, layout: 'floating' });
   const stage = document.querySelector('#mascot-stage');
   const hostMascot = stage.querySelector('.page-header__mascot');
   const pose = stage.querySelector('.mascot__jump');
@@ -104,6 +100,11 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   const hand = stage.querySelector('.mascot__arm--right');
   const line = document.querySelector('#mascot-line');
   const phrase = line.querySelector('.mascot-line__phrase');
+  const mascotSpeech = line.closest('.mascot-speech');
+  const mascotMenu = document.querySelector('#mascot-menu');
+  const mascotMenuDisclosure = createPanelDisclosure(mascotMenu, { reducedMotion, trigger: line, layout: 'floating' });
+  const summonButton = document.querySelector('#mascot-summon');
+  const summonDisclosure = createPanelDisclosure(summonButton, { reducedMotion, layout: 'floating' });
   let step = 0;
   let previousDate = '';
   let previousPlanOpen = false;
@@ -125,9 +126,54 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
   let lessonHop;
   let greetingTimer;
   let greetedAt = 0;
+  let pokeStreak = 0;
+  let pokeResetTimer;
+  let moodTimer;
+  let sleepyTimer;
+  let squishedAt = 0;
   let reply = 0;
   let addCount = 0;
   let lastCount = 0;
+
+  function setMood(mood, duration = 2200) {
+    clearTimeout(moodTimer);
+    if (mood) hostMascot.dataset.mood = mood;
+    else delete hostMascot.dataset.mood;
+    if (mood && duration > 0) {
+      moodTimer = setTimeout(() => {
+        if (hostMascot.dataset.mood === mood) delete hostMascot.dataset.mood;
+      }, duration);
+    }
+  }
+
+  function resetSleepy() {
+    clearTimeout(sleepyTimer);
+    if (hostMascot.dataset.mood === 'sleepy') delete hostMascot.dataset.mood;
+    if (reducedMotion.matches) return;
+    sleepyTimer = setTimeout(() => {
+      if (!dialog.open && !mascotMenuDisclosure.isOpen && !hostMascot.dataset.mood) {
+        hostMascot.dataset.mood = 'sleepy';
+      }
+    }, 32000);
+  }
+
+  function emitSparks(count = 3) {
+    if (reducedMotion.matches) return;
+    const offsets = [-18, 0, 17, -9];
+    for (let i = 0; i < count; i += 1) {
+      const spark = document.createElement('span');
+      spark.className = i % 2 ? 'mascot-spark mascot-spark--soft' : 'mascot-spark';
+      spark.style.setProperty('--sx', offsets[i % offsets.length] + 'px');
+      spark.style.animationDelay = (i * 55) + 'ms';
+      hostMascot.append(spark);
+      spark.addEventListener('animationend', () => spark.remove(), { once: true });
+    }
+  }
+
+  for (const evt of ['pointerdown', 'keydown']) {
+    document.addEventListener(evt, resetSleepy, { passive: true, capture: true });
+  }
+  resetSleepy();
 
   function markSeen() {
     try {
@@ -151,7 +197,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     docking?.cancel();
     lessonHop?.cancel();
     clearGreeting();
-    returnFocus = replaying ? replayToggle : document.activeElement;
+    returnFocus = replaying ? line : document.activeElement;
     previousDate = getSelectedDate();
     previousPlanOpen = plannerDisclosure.isOpen;
     previousScroll = window.scrollY;
@@ -257,6 +303,16 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     ready = true;
     next.textContent = steps[step].next;
     text.textContent = steps[step].action;
+    guideMascot.dataset.mood = 'happy';
+    setTimeout(() => { if (guideMascot.dataset.mood === 'happy') delete guideMascot.dataset.mood; }, 1100);
+    if (!reducedMotion.matches) {
+      lessonHop?.cancel();
+      lessonHop = guideMascot.querySelector('.mascot__jump').animate([
+        { transform: 'none' },
+        { transform: 'translateY(-8px) scale(0.95, 1.06)', offset: 0.36 },
+        { transform: 'none' },
+      ], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
     scheduleSpotlight();
   }
 
@@ -406,7 +462,7 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
       returnFocus,
       document.querySelector('#task-form button[type=submit]'),
       ...document.querySelectorAll('.task__edit'),
-      replayToggle,
+      line,
     ];
     const control = candidates.find((candidate) => candidate !== document.body && isOnScreen(candidate));
     control?.focus({ preventScroll: true });
@@ -418,35 +474,132 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     return bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight;
   }
 
-  function setReplayOpen(open, animate = true) {
-    if (open === replayDisclosure.isOpen) return;
-    replayDisclosure.setOpen(open, { animate });
-    replayToggle.setAttribute('aria-expanded', String(open));
+  function setMascotMenuOpen(open, animate = true) {
+    if (open) {
+      const suggestBtn = mascotMenu.querySelector('[data-mascot-action="suggest"]');
+      const state = getTaskState?.() ?? { open: 0 };
+      if (suggestBtn) suggestBtn.hidden = state.open === 0;
+    }
+    if (open === mascotMenuDisclosure.isOpen) return;
+    mascotMenuDisclosure.setOpen(open, { animate });
+    line.setAttribute('aria-expanded', String(open));
+    if (!open && hostMascot.dataset.mood === 'curious') setMood('');
   }
 
-  replayToggle.addEventListener('click', () => setReplayOpen(!replayDisclosure.isOpen));
-  document.querySelector('#replay-guide').addEventListener('click', () => {
-    setReplayOpen(false, false);
-    start(true);
-  });
-  document.querySelector('#replay-finale').addEventListener('click', () => {
-    setReplayOpen(false, false);
-    replayToggle.focus({ preventScroll: true });
-    if (dialog.open) {
-      returnFocus = null;
-      dismiss();
+  line.addEventListener('click', () => {
+    if (dialog.open) return;
+    onHaptic?.();
+    const opening = !mascotMenuDisclosure.isOpen;
+    setMascotMenuOpen(opening);
+    if (opening) {
+      setMood('curious', 0);
+      react('', 'peek', true);
+    } else {
+      setMood('');
     }
-    showPreview();
   });
 
+  mascotMenu.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-mascot-action]');
+    if (!button) return;
+    const { mascotAction } = button.dataset;
+    setMascotMenuOpen(false, false);
+    onHaptic?.();
+    if (mascotAction === 'guide') {
+      start(true);
+    } else if (mascotAction === 'finale') {
+      if (dialog.open) {
+        returnFocus = null;
+        dismiss();
+      }
+      showPreview();
+    } else {
+      onMascotAction?.(mascotAction);
+    }
+  });
+
+  mascotMenu.addEventListener('keydown', (event) => {
+    const items = [...mascotMenu.querySelectorAll('[role="menuitem"]:not([hidden])')];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      items[(index + delta + items.length) % items.length]?.focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items.at(-1)?.focus();
+    }
+  });
+
+  function summon({ openMenu = false } = {}) {
+    if (dialog.open) return;
+    onHaptic?.();
+    window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    const state = getTaskState?.() ?? { total: 0, open: 0 };
+    const message = state.open > 0
+      ? 'Я тут! Давай выберем одно дело.'
+      : state.total > 0
+        ? 'Я тут! Все дела уже закрыты.'
+        : 'Я тут! Запишем что-нибудь?';
+    react(message, 'wave', true);
+    if (openMenu) {
+      setTimeout(() => {
+        if (!dialog.open) {
+          setMascotMenuOpen(true);
+          mascotMenu.querySelector('[role="menuitem"]:not([hidden])')?.focus({ preventScroll: true });
+        }
+      }, reducedMotion.matches ? 0 : 240);
+    }
+  }
+
+  summonButton.addEventListener('click', () => summon({ openMenu: true }));
+
+  if ('IntersectionObserver' in window) {
+    const stageObserver = new IntersectionObserver(([entry]) => {
+      const hiddenAbove = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+      summonDisclosure.setOpen(hiddenAbove && !dialog.open);
+    }, { threshold: 0 });
+    stageObserver.observe(stage);
+  }
+
+  if (window.matchMedia('(hover: hover)').matches) {
+    let eyeFrame = 0;
+    let pointerX = 0;
+    let pointerY = 0;
+    document.addEventListener('pointermove', (event) => {
+      if (reducedMotion.matches || dialog.open) return;
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      if (eyeFrame) return;
+      eyeFrame = requestAnimationFrame(() => {
+        eyeFrame = 0;
+        const rect = hostMascot.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+        const dx = pointerX - (rect.left + rect.width / 2);
+        const dy = pointerY - (rect.top + rect.height / 2);
+        const dist = Math.hypot(dx, dy) || 1;
+        const scale = Math.min(1, dist / 180) * 1.8;
+        hostMascot.style.setProperty('--eye-x', (dx / dist * scale).toFixed(2) + 'px');
+        hostMascot.style.setProperty('--eye-y', (dy / dist * scale).toFixed(2) + 'px');
+      });
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => {
+      hostMascot.style.setProperty('--eye-x', '0px');
+      hostMascot.style.setProperty('--eye-y', '0px');
+    });
+  }
+
   document.addEventListener('pointerdown', (event) => {
-    if (!replay.contains(event.target)) setReplayOpen(false);
+    if (!mascotSpeech.contains(event.target) && !hostMascot.contains(event.target)) setMascotMenuOpen(false);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (replayDisclosure.isOpen) {
-      setReplayOpen(false);
-      replayToggle.focus();
+    if (mascotMenuDisclosure.isOpen) {
+      setMascotMenuOpen(false);
+      line.focus();
       return;
     }
     if (dialog.open && !document.querySelector('#edit-dialog[open], #planner-picker[open], #celebration[open]')) dismiss();
@@ -460,38 +613,64 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
 
   function react(message, mood = 'hop', direct = false) {
     if (dialog.open) return;
-    if (!reducedMotion.matches && Date.now() - lastMotion > 240) {
+    if (!reducedMotion.matches && Date.now() - lastMotion > 200) {
       lastMotion = Date.now();
       mascotMotion?.cancel();
       expressionMotion?.cancel();
 
       const poses = {
-        hop: 'translateY(-5px) rotate(6deg) scale(0.98, 1.035)',
-        nod: 'translateY(2px) rotate(5deg) scale(1.02, 0.96)',
-        peek: 'translateX(3px) rotate(8deg)',
-        wink: 'rotate(-3deg)',
-        wave: 'rotate(-5deg) translateX(1px)',
-        check: 'translate(2px, 2px) rotate(8deg) scale(1.035, 0.965)',
+        hop: [
+          { transform: 'translateY(3px) scale(1.08, 0.92)' },
+          { transform: 'translateY(-9px) rotate(5deg) scale(0.94, 1.07)', offset: 0.34 },
+          { transform: 'translateY(1px) scale(1.03, 0.97)', offset: 0.72 },
+          { transform: 'none' },
+        ],
+        nod: [
+          { transform: 'none' },
+          { transform: 'translateY(3px) rotate(5deg) scale(1.04, 0.95)', offset: 0.36 },
+          { transform: 'none' },
+        ],
+        peek: [
+          { transform: 'none' },
+          { transform: 'translateX(3px) rotate(7deg) scale(1.01)', offset: 0.38 },
+          { transform: 'none' },
+        ],
+        wink: [
+          { transform: 'none' },
+          { transform: 'rotate(-4deg) scale(1.03)', offset: 0.36 },
+          { transform: 'none' },
+        ],
+        wave: [
+          { transform: 'none' },
+          { transform: 'translateY(-4px) rotate(-5deg) scale(0.98, 1.03)', offset: 0.34 },
+          { transform: 'none' },
+        ],
+        check: [
+          { transform: 'none' },
+          { transform: 'translateY(-6px) rotate(6deg) scale(0.96, 1.05)', offset: 0.34 },
+          { transform: 'translateY(1px) scale(1.03, 0.97)', offset: 0.72 },
+          { transform: 'none' },
+        ],
       };
-      mascotMotion = pose.animate([
-        { transform: 'none' },
-        { transform: poses[mood], offset: 0.36 },
-        { transform: 'none' },
-      ], { duration: mood === 'check' ? 350 : 380, delay: mood === 'check' ? 55 : 0, easing: 'cubic-bezier(.21,.78,.32,1)' });
+      mascotMotion = pose.animate(
+        poses[mood] ?? poses.hop,
+        { duration: mood === 'hop' || mood === 'check' ? 440 : 380, delay: mood === 'check' ? 55 : 0, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+      if (mood === 'check' || mood === 'wave') setMood('happy', 1500);
       const expression = mood === 'wave' ? hand : eyes;
       if (mood === 'wave') {
         expressionMotion = expression.animate([
           { transform: 'rotate(-32deg)' },
-          { transform: 'rotate(-84deg)', offset: 0.37 },
-          { transform: 'rotate(-65deg)', offset: 0.63 },
+          { transform: 'rotate(-86deg)', offset: 0.35 },
+          { transform: 'rotate(-62deg)', offset: 0.62 },
           { transform: 'rotate(-32deg)' },
         ], { duration: 480, easing: 'ease-in-out' });
-      } else if (mood === 'wink' || mood === 'check') {
+      } else if (mood === 'wink') {
         expressionMotion = expression.animate([
           { transform: 'none' },
           { transform: 'scaleY(0.12)', offset: 0.46 },
           { transform: 'none' },
-        ], { duration: 210, delay: mood === 'check' ? 105 : 0, easing: 'ease-in-out' });
+        ], { duration: 210, easing: 'ease-in-out' });
       }
     }
     if (!message || (!direct && Date.now() - lastLine < 650)) return;
@@ -499,16 +678,65 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     speak(message);
   }
 
+  hostMascot.addEventListener('pointerdown', () => {
+    if (reducedMotion.matches) return;
+    squishedAt = Date.now();
+    hostMascot.dataset.squished = '';
+  });
+  const releaseSquish = () => { delete hostMascot.dataset.squished; };
+  hostMascot.addEventListener('pointerup', releaseSquish);
+  hostMascot.addEventListener('pointercancel', releaseSquish);
+  hostMascot.addEventListener('pointerleave', releaseSquish);
+
   hostMascot.addEventListener('click', () => {
-    if (Date.now() - greetedAt < 480) return;
+    const heldLong = squishedAt && Date.now() - squishedAt > 360;
+    squishedAt = 0;
+    if (Date.now() - greetedAt < 320) return;
     greetedAt = Date.now();
-    const lines = [
-      'Я тут. Начнём с одного дела?',
-      'На связи. Лапы на месте.',
-      'Одну минуту. Ищу карандаш.',
-      'Список под присмотром.',
-    ];
-    react(lines[reply % lines.length], 'nod', true);
+    onHaptic?.();
+    clearTimeout(pokeResetTimer);
+    pokeStreak += 1;
+    pokeResetTimer = setTimeout(() => { pokeStreak = 0; }, 4200);
+
+    if (heldLong) {
+      setMood('happy', 2200);
+      emitSparks(4);
+      react('Мур-р, спасибо. Зарядился!', 'hop', true);
+      return;
+    }
+
+    const state = getTaskState?.() ?? { total: 0, open: 0 };
+    const moods = ['hop', 'wave', 'nod', 'wink', 'peek'];
+    if (pokeStreak >= 3) {
+      const playful = [
+        ['Щекотно же!', 'hop', true],
+        ['Ладно, ладно, я не сплю.', 'wink', false],
+        ['Может, закроем хоть одну галочку?', 'peek', false],
+        ['Нажимаешь на удачу?', 'wave', true],
+      ];
+      const [msg, mood, sparkle] = playful[(pokeStreak - 3) % playful.length];
+      if (sparkle) {
+        setMood('happy', 1800);
+        emitSparks(3);
+      }
+      react(msg, mood, true);
+      return;
+    }
+    if (state.total > 0 && state.open === 0) {
+      setMood('happy', 2000);
+      emitSparks(3);
+      react('Всё закрыто. Можно выдохнуть.', 'wave', true);
+      return;
+    }
+    const lines = state.open === 1
+      ? ['Осталось всего одно дело.', 'Одна галочка — и свободен.', 'Список почти готов.']
+      : [
+        'Я тут. Начнём с одного дела?',
+        'На связи. Лапы на месте.',
+        'Одну минуту. Ищу карандаш.',
+        'Список под присмотром.',
+      ];
+    react(lines[reply % lines.length], moods[reply % moods.length], true);
     reply += 1;
   });
 
@@ -566,7 +794,34 @@ export function createGuide({ reducedMotion, plannerDisclosure, taskMenu, showPr
     react(undoCount++ % 2 ? 'Задача снова в списке.' : 'Вернул. Корзина переживёт.', 'wave');
   }
 
+  hostMascot.addEventListener('dblclick', () => {
+    if (dialog.open) return;
+    setMood('excited', 1600);
+    emitSparks(4);
+    react('Погнали делать дела!', 'hop', true);
+  });
+
+  function setWatching(active) {
+    if (dialog.open) return;
+    if (active) {
+      clearTimeout(moodTimer);
+      hostMascot.dataset.mood = 'watching';
+    } else if (hostMascot.dataset.mood === 'watching') {
+      delete hostMascot.dataset.mood;
+    }
+  }
+
   root.classList.remove('intro-pending');
   if (!deferIntro) start();
-  return { reactToImport: () => react('План на месте.', 'nod', true), reactToAdd, reactToCheck, reactToReopen, reactToUndo, handlePracticeAction };
+  return {
+    react,
+    summon,
+    setWatching,
+    reactToImport: () => react('План на месте.', 'nod', true),
+    reactToAdd,
+    reactToCheck,
+    reactToReopen,
+    reactToUndo,
+    handlePracticeAction,
+  };
 }

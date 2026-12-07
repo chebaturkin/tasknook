@@ -28,6 +28,8 @@ const progress = document.querySelector('#task-progress');
 const empty = document.querySelector('#task-empty');
 const emptyTitle = document.querySelector('#empty-title');
 const emptyText = document.querySelector('#empty-text');
+const emptyAddDayButton = document.querySelector('#empty-add-day');
+const emptyShowAllButton = document.querySelector('#empty-show-all');
 const emptyTemplateButton = document.querySelector('#empty-template-library');
 const announcement = document.querySelector('#task-announcement');
 const storageAnnouncement = document.querySelector('#storage-announcement');
@@ -73,6 +75,7 @@ let selectedDate = '';
 let previousOnly = false;
 let editingTask = null;
 let deletedTask = null;
+let lastSuggestedId = '';
 let resultsAnimation;
 let resultsShadow;
 let celebrationTimer;
@@ -133,6 +136,19 @@ const guide = createGuide({
   showPreview: () => showCelebration(0, true),
   getSelectedDate: () => selectedDate,
   restoreDate: (date) => { if (selectedDate !== date) selectDay(date); },
+  getTaskState: () => {
+    const done = tasks.filter((task) => task.done).length;
+    return { total: tasks.length, done, open: tasks.length - done };
+  },
+  onHaptic: () => telegram.acknowledge(),
+  onMascotAction(action) {
+    if (action === 'add') {
+      input.focus();
+      guide.react('Пиши, я запишу.', 'nod', true);
+    } else if (action === 'suggest') {
+      suggestNextTask();
+    }
+  },
 });
 
 const telegram = initTelegram();
@@ -179,11 +195,53 @@ window.addEventListener('storage', (event) => {
 window.addEventListener('focus', refreshCalendarDay);
 document.addEventListener('visibilitychange', refreshCalendarDay);
 
+let suppressSlash = false;
+search.addEventListener('beforeinput', (event) => {
+  if (!suppressSlash) return;
+  suppressSlash = false;
+  if (event.data === '/') event.preventDefault();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (document.querySelector('dialog[open]')) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+
+  if (event.key === '/') {
+    event.preventDefault();
+    suppressSlash = true;
+    setListOptionsOpen(true);
+    search.focus();
+    setTimeout(() => { suppressSlash = false; }, 120);
+  } else if (event.key === 'n' || event.key === 'N' || event.key === 'т' || event.key === 'Т') {
+    event.preventDefault();
+    input.focus();
+  } else if (event.key === 'r' || event.key === 'R' || event.key === 'к' || event.key === 'К') {
+    event.preventDefault();
+    guide.summon({ openMenu: true });
+  }
+});
+
+input.addEventListener('focus', () => guide.setWatching(true));
+input.addEventListener('blur', () => guide.setWatching(false));
 input.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.isComposing) return;
 
   event.preventDefault();
   form.requestSubmit();
+});
+
+emptyAddDayButton.addEventListener('click', () => {
+  if (selectedDate) {
+    writePlanDate(form, selectedDate);
+    updatePlanFields(form);
+  }
+  input.focus();
+  guide.react('Пиши, поставлю на этот день.', 'nod', true);
+});
+emptyShowAllButton.addEventListener('click', () => {
+  selectDay('');
 });
 
 form.addEventListener('submit', (event) => {
@@ -249,6 +307,7 @@ previousTasksToggle.addEventListener('click', () => {
 });
 
 search.addEventListener('input', () => renderResults({ animate: true, live: true }));
+search.addEventListener('search', () => renderResults({ animate: true, live: true }));
 listOptionsToggle.addEventListener('click', () => setListOptionsOpen(!filterDisclosure.isOpen));
 listOptions.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
@@ -651,7 +710,16 @@ function updateOverview() {
   }
 
   heroProgress.setAttribute('aria-hidden', String(!scoped.length));
-  doneCount.textContent = done;
+  const doneText = String(done);
+  if (doneCount.textContent !== doneText) {
+    doneCount.textContent = doneText;
+    if (!reducedMotion.matches && scoped.length) {
+      doneCount.animate(
+        [{ transform: 'translateY(3px)', opacity: 0.45 }, { transform: 'none', opacity: 1 }],
+        { duration: 200, easing },
+      );
+    }
+  }
   totalCount.textContent = scoped.length;
   summary.textContent = done + ' из ' + scoped.length + (scoped.length === 1 ? ' задачи' : ' задач');
   progress.style.setProperty('--fill', scoped.length ? done / scoped.length : 0);
@@ -679,17 +747,40 @@ function updateListVisibility({ animateSwap = true, animateEmpty = true } = {}) 
     const previousTitle = emptyTitle.textContent;
     const query = search.value.trim();
     const isNew = tasks.length === 0 && !query && !selectedDate && status === 'all';
-    if (query) emptyTitle.textContent = 'Ничего не найдено';
-    else if (selectedDate && status === 'done') emptyTitle.textContent = 'На этот день нет выполненных задач';
-    else if (selectedDate && status === 'open') emptyTitle.textContent = 'На этот день нет задач в работе';
-    else if (selectedDate) emptyTitle.textContent = 'На этот день задач нет';
-    else if (previousOnly) emptyTitle.textContent = 'прежних дел в работе нет';
-    else if (status === 'done') emptyTitle.textContent = 'Выполненных задач пока нет';
-    else if (status === 'open') emptyTitle.textContent = 'Задач в работе нет';
-    else emptyTitle.textContent = 'Пока нет задач';
-    const hint = query ? 'Попробуй другой запрос.' : '';
+    const dayDate = selectedDate ? fromDateKey(selectedDate) : null;
+    const dayLabel = dayDate ? formatDay(dayDate, dayDate.getFullYear() !== new Date().getFullYear()) : '';
+    let hint = '';
+    if (query) {
+      emptyTitle.textContent = 'Ничего не найдено';
+      hint = 'Попробуй другое слово или сбрось поиск.';
+    } else if (selectedDate && status === 'done') {
+      emptyTitle.textContent = 'Пока без галочек';
+      hint = `На ${dayLabel} ещё нет выполненных дел.`;
+    } else if (selectedDate && status === 'open') {
+      emptyTitle.textContent = 'На этот день всё закрыто';
+      hint = `Все дела на ${dayLabel} уже выполнены.`;
+    } else if (selectedDate) {
+      emptyTitle.textContent = 'Свободный день';
+      hint = `На ${dayLabel} пока ничего не запланировано — можно передохнуть или добавить задачу.`;
+    } else if (previousOnly) {
+      emptyTitle.textContent = 'Прежних дел в работе нет';
+      hint = 'Все прошлые задачи уже закрыты.';
+    } else if (status === 'done') {
+      emptyTitle.textContent = 'Выполненных задач пока нет';
+      hint = 'Отметь первую задачу галочкой, чтобы она появилась здесь.';
+    } else if (status === 'open') {
+      emptyTitle.textContent = 'Все задачи выполнены';
+      hint = 'Открытых дел не осталось — можно записать новое.';
+    } else {
+      emptyTitle.textContent = 'Список пока пуст';
+      hint = 'Напиши первое дело сверху или открой готовый план.';
+    }
     if (hint) emptyText.textContent = hint;
     emptyHintDisclosure.setOpen(Boolean(hint), { animate: animateEmpty && !swapped && !teaching });
+    const showDayActions = Boolean(selectedDate && !query && status === 'all');
+    emptyAddDayButton.hidden = !showDayActions;
+    if (showDayActions) emptyAddDayButton.textContent = `Добавить на ${dayLabel}`;
+    emptyShowAllButton.hidden = !selectedDate;
     emptyTemplateDisclosure.setOpen(isNew, { animate: animateEmpty && !swapped && !teaching });
     if (animateEmpty && !swapped && !teaching && previousTitle !== emptyTitle.textContent) animatePanelEntry(emptyTitle, reducedMotion, { offset: '0px' });
   }
@@ -898,8 +989,44 @@ function showStorageError() {
   storageDisclosure.setOpen(true);
 }
 
+function suggestNextTask() {
+  const open = tasks.filter((task) => !task.done);
+  if (!open.length) {
+    guide.react('Открытых дел нет. Можно отдыхать.', 'wave', true);
+    return;
+  }
+  const today = dateKey(new Date());
+  const todayOpen = open.filter((task) => task.date === today);
+  const pool = (todayOpen.length ? todayOpen : open).filter((task) => task.id !== lastSuggestedId || open.length === 1);
+  const picked = pool[Math.floor(Math.random() * pool.length)] ?? open[0];
+  lastSuggestedId = picked.id;
+
+  makeVisible(picked);
+  renderView();
+  const row = findRow(picked.id);
+  if (row) {
+    row.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
+    row.classList.remove('task--spotlight');
+    void row.offsetWidth;
+    row.classList.add('task--spotlight');
+    row.addEventListener('animationend', () => row.classList.remove('task--spotlight'), { once: true });
+    row.querySelector('.task__toggle')?.focus({ preventScroll: true });
+  }
+  const shortTitle = truncateTitle(picked.title, 26);
+  guide.react(`Начни с «${shortTitle}» — остальное подождёт.`, 'hop', true);
+  announcement.textContent = `Рыжик предлагает начать с задачи «${picked.title}».`;
+}
+
+function truncateTitle(text, max) {
+  if (text.length <= max) return text;
+  const slice = text.slice(0, max - 1);
+  const space = slice.lastIndexOf(' ');
+  return (space > max * 0.45 ? slice.slice(0, space) : slice).trimEnd() + '…';
+}
+
 function showCelebration(count, preview = false) {
   if (celebration.open) return;
+  if (!preview) telegram.celebrate();
   celebrationHeading.textContent = preview ? 'Финал с Рыжиком' : 'Все задачи выполнены';
   celebrationCount.hidden = preview;
   celebrationCount.textContent = count + ' из ' + count;

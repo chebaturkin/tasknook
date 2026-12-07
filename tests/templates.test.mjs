@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addTask, hasImportedTemplate, loadTasks, removeSavedTask, saveNewTask, saveTaskDetails, saveTaskDone, saveTemplate, STORAGE_PREFIX } from '../tasks.mjs';
-import { readTemplateId, templateLink, TEMPLATE_IDS } from '../templates.mjs';
+import { addTask, hasImportedTemplate, loadTasks, removeSavedTask, saveNewTask, saveTaskDetails, saveTaskDone, saveTemplate, STORAGE_PREFIX } from '../src/js/tasks.mjs';
+import { readTemplateId, templateLink, TEMPLATE_IDS } from '../src/js/templates.mjs';
 
 function storageFixture() {
   const entries = new Map();

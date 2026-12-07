@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clampCalendarDate, dateKey, formatWeek, fromDateKey, plusDays, startOfWeek } from '../calendar.mjs';
+import { clampCalendarDate, dateKey, formatWeek, fromDateKey, plusDays, startOfWeek } from '../src/js/calendar.mjs';
 
 test('calendar weeks start on Monday and cross year boundaries', () => {
   const start = startOfWeek(fromDateKey('2026-01-01'));

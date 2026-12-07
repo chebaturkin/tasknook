@@ -16,14 +16,14 @@
       } catch {}
     </script>
     <link rel="icon" href="./assets/icon.png" type="image/png">
-    <link rel="stylesheet" href="./design-tokens.css">
-    <link rel="stylesheet" href="./styles.css">
-    <link rel="stylesheet" href="./illustrations.css">
-    <link rel="stylesheet" href="./interaction.css">
-    <link rel="stylesheet" href="./pickers.css">
-    <link rel="stylesheet" href="./telegram.css">
-    <link rel="stylesheet" href="./template-library.css">
-    <script type="module" src="./app.mjs"></script>
+    <link rel="stylesheet" href="./src/css/design-tokens.css">
+    <link rel="stylesheet" href="./src/css/styles.css">
+    <link rel="stylesheet" href="./src/css/illustrations.css">
+    <link rel="stylesheet" href="./src/css/interaction.css">
+    <link rel="stylesheet" href="./src/css/pickers.css">
+    <link rel="stylesheet" href="./src/css/telegram.css">
+    <link rel="stylesheet" href="./src/css/template-library.css">
+    <script type="module" src="./src/js/app.mjs"></script>
   </head>
   <body>
     <main class="workspace">
@@ -31,7 +31,18 @@
         <h1 class="visually-hidden">Твой Задачник</h1>
         <div class="mascot-stage" id="mascot-stage">
           <button class="page-header__mascot mascot-button" type="button" aria-label="Поговорить с Рыжиком" data-mascot></button>
-          <p id="mascot-line" class="mascot-line" role="status"><span class="mascot-line__phrase">С чего начнём?</span></p>
+          <div class="mascot-speech">
+            <button id="mascot-line" class="mascot-line" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mascot-menu">
+              <span class="mascot-line__phrase" role="status">С чего начнём?</span>
+            </button>
+            <div id="mascot-menu" class="mascot-menu" role="menu" aria-label="Меню Рыжика" hidden>
+              <button type="button" role="menuitem" data-mascot-action="suggest">Подскажи, с чего начать</button>
+              <button type="button" role="menuitem" data-mascot-action="add">Записать новое дело</button>
+              <span class="mascot-menu__divider" role="separator"></span>
+              <button type="button" role="menuitem" data-mascot-action="guide">Пройти обучение</button>
+              <button type="button" role="menuitem" data-mascot-action="finale">Показать финал</button>
+            </div>
+          </div>
         </div>
         <aside class="progress" aria-labelledby="progress-heading" aria-hidden="true">
           <div class="progress__caption">
@@ -101,7 +112,7 @@
           <div class="list-header">
             <h2 id="list-heading" tabindex="-1">Задачи</h2>
             <div class="list-header__tools">
-              <button type="button" id="previous-tasks" class="previous-tasks" aria-pressed="false" aria-controls="day-results" hidden>прежние дела</button>
+              <button type="button" id="previous-tasks" class="previous-tasks" aria-pressed="false" aria-controls="day-results" hidden>Прежние дела</button>
               <button type="button" id="list-options-toggle" class="list-options-toggle" aria-label="Поиск и фильтры" aria-expanded="false" aria-controls="list-options">
                 <span class="filter-icon" aria-hidden="true"></span>
               </button>
@@ -142,9 +153,16 @@
           <div id="day-results" class="day-results">
             <div id="task-list" class="task-list" hidden></div>
             <div id="task-empty" class="empty">
-              <p class="empty__title" id="empty-title">Пока нет задач</p>
-              <p class="empty__text" id="empty-text" hidden></p>
-              <button type="button" id="empty-template-library" class="template-entry" aria-haspopup="dialog">Выбрать готовый план <span aria-hidden="true">↗</span></button>
+              <div class="empty__card">
+                <span class="empty__mark" aria-hidden="true"></span>
+                <p class="empty__title" id="empty-title">Пока нет задач</p>
+                <p class="empty__text" id="empty-text" hidden></p>
+                <div class="empty__actions">
+                  <button type="button" id="empty-add-day" class="empty__action" hidden>Добавить на этот день</button>
+                  <button type="button" id="empty-show-all" class="empty__secondary" hidden>Показать все дни</button>
+                  <button type="button" id="empty-template-library" class="template-entry" aria-haspopup="dialog">Выбрать готовый план <span aria-hidden="true">↗</span></button>
+                </div>
+              </div>
             </div>
           </div>
           <noscript>Включи JavaScript, чтобы добавлять и сохранять задачи.</noscript>
@@ -152,21 +170,18 @@
       </div>
 
       <footer class="workspace__footer">
-        <button type="button" class="template-entry template-entry--footer" id="footer-template-library" aria-haspopup="dialog">Шаблоны</button>
-        <div class="replay" id="replay">
-          <button type="button" id="replay-toggle" class="replay__toggle" aria-expanded="false" aria-controls="replay-options">
-            <span class="replay__icon" aria-hidden="true">↻</span>Повторить
-          </button>
-          <div class="replay__options" id="replay-options" hidden>
-            <button type="button" id="replay-guide">Обучение с начала</button>
-            <button type="button" id="replay-finale">Финал с Рыжиком</button>
-          </div>
-        </div>
+        <button type="button" class="template-entry template-entry--footer" id="footer-template-library" aria-haspopup="dialog">Готовые планы</button>
       </footer>
 
       <p id="storage-announcement" role="status" class="visually-hidden"></p>
       <p id="task-announcement" role="status" class="visually-hidden"></p>
     </main>
+
+    <button type="button" id="mascot-summon" class="mascot-summon" aria-label="Позвать Рыжика" hidden>
+      <span class="mascot-summon__avatar" data-mascot aria-hidden="true"></span>
+      <span class="mascot-summon__label">Позвать Рыжика</span>
+      <span class="mascot-summon__arrow" aria-hidden="true">↑</span>
+    </button>
 
     <div class="undo" id="undo-toast" hidden>
       <span class="undo__label">Задача удалена</span>

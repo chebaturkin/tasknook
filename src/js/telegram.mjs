@@ -28,6 +28,9 @@ export function initTelegram() {
     completeTask() {
       if (webApp?.isVersionAtLeast('6.1')) webApp.HapticFeedback?.impactOccurred('light');
     },
+    celebrate() {
+      if (webApp?.isVersionAtLeast('6.1')) webApp.HapticFeedback?.notificationOccurred?.('success');
+    },
   };
 }
 

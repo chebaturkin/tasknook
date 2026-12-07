@@ -39,6 +39,10 @@
   bottom: max(0.9rem, var(--mini-bottom));
 }
 
+.telegram-mini-app .mascot-summon {
+  bottom: max(1rem, var(--mini-bottom));
+}
+
 @media (max-width: 45rem) {
   .telegram-mini-app .edit-dialog {
     padding-right: max(var(--space-4), var(--mini-right));
